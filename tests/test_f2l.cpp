@@ -151,22 +151,19 @@ TEST_CASE("cards are set up for their side's slots", "[f2l]") {
       CHECK(pairCardOf(*own, sideSlot(side)) == card);
       CHECK(f2lBase(*own, config));
       // Practised in either of the side's slots, the others solved but
-      // for the pieces' own and (perhaps) the last slot.
-      {
-        std::optional<PairSetup> setup = cardSetup(card, config, rng);
-        REQUIRE(setup);
-        CHECK(sideOf(setup->target) == side);
-        CHECK(pairCardOf(setup->state, setup->target) == card);
-        const std::size_t open = unsolvedSlots(setup->state).size();
-        const std::size_t needed =
-            1 + (pc.cornerSlot() && *pc.cornerSlot() != Slot::FR ? 1 : 0) +
-            (pc.edgeSlot() && *pc.edgeSlot() != Slot::FR &&
-                     pc.edgeSlot() != pc.cornerSlot()
-                 ? 1
-                 : 0);
-        CHECK(open >= needed);
-        CHECK(open <= needed);
-      }
+      // for the pieces' own.
+      std::optional<PairSetup> setup = cardSetup(card, config, rng);
+      REQUIRE(setup);
+      CHECK(sideOf(setup->target) == side);
+      CHECK(pairCardOf(setup->state, setup->target) == card);
+      const std::size_t open = unsolvedSlots(setup->state).size();
+      const std::size_t needed =
+          1 + (pc.cornerSlot() && *pc.cornerSlot() != Slot::FR ? 1 : 0) +
+          (pc.edgeSlot() && *pc.edgeSlot() != Slot::FR &&
+                   pc.edgeSlot() != pc.cornerSlot()
+               ? 1
+               : 0);
+      CHECK(open == needed);
     }
   }
 }
