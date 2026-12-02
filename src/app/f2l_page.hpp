@@ -165,8 +165,6 @@ private:
   std::map<std::string, std::vector<RankedSolution>> searched_;
 
   QComboBox *methodBox_ = nullptr;
-  QToolButton *leaveButton_ = nullptr;
-  QWidget *leaveItem_ = nullptr;
   QWidget *chooser_ = nullptr;
   QLabel *chooserList_ = nullptr;
   QLineEdit *ownField_ = nullptr;

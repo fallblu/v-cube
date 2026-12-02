@@ -136,34 +136,24 @@ F2LPage::~F2LPage() {
 void F2LPage::addOptions(OptionBar *bar) {
   methodBox_ = new QComboBox(bar);
   methodBox_->setFocusPolicy(Qt::NoFocus);
-  for (int m = 0; m < kF2LMethods; ++m) {
-    auto method = static_cast<F2LMethod>(m);
-    methodBox_->addItem(qs(methodName(method)), qs(methodId(method)));
+  for (bool eo : {true, false}) {
+    F2LConfig c;
+    c.eo = eo;
+    methodBox_->addItem(qs(f2lName(c)), qs(f2lGroupId(c)));
   }
   bar->addPicker(tr("F2L:"), methodBox_);
-  leaveItem_ = addSlotPicker(bar, leaveButton_, config_.lsSlots,
-                             [this](const Slots &chosen) {
-                               config_.lsSlots = chosen;
-                               configChanged();
-                             });
 
   connect(methodBox_, &QComboBox::activated, this, [this] {
-    if (auto m =
-            methodFromId(methodBox_->currentData().toString().toStdString())) {
-      applyMethod(config_, *m);
-      configChanged();
-    }
+    config_.eo = methodBox_->currentData().toString() == "zz";
+    configChanged();
   });
 }
 
 void F2LPage::loadChoices() {
-  if (auto m = methodFromId(saved::practice("f2l", "method", "zz-1")
-                                .get()
-                                .toString()
-                                .toStdString())) {
-    applyMethod(config_, *m);
-  }
-  config_.lsSlots = loadSlots("leave");
+  // Saved before the F2L had an EO flag only: "zz-1" and "cfop-1" too.
+  const QString method =
+      saved::practice("f2l", "method", "zz").get().toString();
+  config_.eo = !method.startsWith("cfop");
   // Solutions are searched with every move the method allows.
   config_.dMoves = true;
   config_.halfFB = true;
@@ -171,18 +161,15 @@ void F2LPage::loadChoices() {
 }
 
 void F2LPage::saveChoices() const {
-  saved::practice("f2l", "method").set(qs(methodId(methodOf(config_))));
-  saveSlots("leave", config_.lsSlots);
+  saved::practice("f2l", "method").set(qs(f2lGroupId(config_)));
 }
 
 void F2LPage::showOptions() {
   {
     QSignalBlocker block(methodBox_);
     methodBox_->setCurrentIndex(
-        methodBox_->findData(qs(methodId(methodOf(config_)))));
+        methodBox_->findData(qs(f2lGroupId(config_))));
   }
-  showSlots(leaveButton_, config_.lsSlots);
-  leaveItem_->setVisible(config_.lastSlot);
 }
 
 void F2LPage::configChanged() {
@@ -290,11 +277,7 @@ std::optional<PracticePage::Setup> F2LPage::setUp(const std::string &card) {
     if (!c) {
       return std::nullopt;
     }
-    // A case whose solutions are still to be chosen has the other slots
-    // solved; afterwards the last slot may be open too, as in a solve.
-    const bool leaveOpen = !chosenSolutions(card).empty() &&
-                           std::uniform_int_distribution<int>(0, 1)(rng()) == 1;
-    std::optional<PairSetup> setup = cardSetup(*c, config_, leaveOpen, rng());
+    std::optional<PairSetup> setup = cardSetup(*c, config_, rng());
     if (!setup) {
       return std::nullopt;
     }
@@ -307,7 +290,7 @@ std::optional<PracticePage::Setup> F2LPage::setUp(const std::string &card) {
   s.state = start_;
   s.hold = settings().neutrality.pick(rng());
   s.cube = start_.toFacelets();
-  s.group = tab() == Tab::Timed ? std::string(methodId(methodOf(config_)))
+  s.group = tab() == Tab::Timed ? std::string(f2lGroupId(config_))
                                 : kWholeGroup;
   if (target_) {
     requestPair();
@@ -556,7 +539,7 @@ QString F2LPage::cardName(const std::string &card) const {
 
 QString F2LPage::task() const {
   return target_ ? tr("Solve the ringed pair")
-                 : tr("Solve the %1").arg(qs(methodName(methodOf(config_))));
+                 : tr("Solve the %1").arg(qs(f2lName(config_)));
 }
 
 QString F2LPage::taskNote() const {
@@ -1235,17 +1218,17 @@ std::vector<PracticePage::ListRow> F2LPage::cardRows() {
 
 std::vector<PracticePage::ListRow> F2LPage::timedGroups() {
   std::vector<ListRow> rows;
-  for (int m = 0; m < kF2LMethods; ++m) {
-    auto method = static_cast<F2LMethod>(m);
-    rows.push_back(
-        {std::string(methodId(method)), qs(methodName(method)), {}, {}});
+  for (bool eo : {true, false}) {
+    F2LConfig c;
+    c.eo = eo;
+    rows.push_back({std::string(f2lGroupId(c)), qs(f2lName(c)), {}, {}});
   }
   return rows;
 }
 
 void F2LPage::groupActivated(const std::string &key) {
-  if (auto m = methodFromId(key); m && tab() == Tab::Timed) {
-    applyMethod(config_, *m);
+  if ((key == "zz" || key == "cfop") && tab() == Tab::Timed) {
+    config_.eo = key == "zz";
     configChanged();
   }
 }

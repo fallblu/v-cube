@@ -1059,11 +1059,8 @@ void GuiTest::algMenuAfterAnEditOnItsWay() {
 
 void GuiTest::f2lLearnAndTimed() {
   OPEN_PAGE(f2l, F2LPage, F2L);
-  // ZZ F2L - 1 leaving FR or FL, as a new install has it.
+  // ZZ F2L, as a new install has it.
   QVERIFY(f2l->config().eo);
-  QVERIFY(f2l->config().lastSlot);
-  QVERIFY(f2l->config().leaves(Slot::FR) && f2l->config().leaves(Slot::FL));
-  QVERIFY(!f2l->config().leaves(Slot::BL));
   auto shownCube = [f2l] {
     CubeView *view = f2l->findChild<CubeView *>();
     view->finishAnimations();
@@ -1278,7 +1275,7 @@ void GuiTest::f2lLearnAndTimed() {
   QVERIFY(f2l->verdictHtml().contains("Your solution"));
   QVERIFY(isQueued(card(wanted)));
 
-  // Untimed: the whole F2L, every slot open, done with a front slot left;
+  // Untimed: the whole F2L, every slot open;
   // a line on each pair as it goes in.
   AnalysisOptions options;
   options.config = f2l->config();
@@ -1300,14 +1297,7 @@ void GuiTest::f2lLearnAndTimed() {
       }
       state.apply(alg);
     }
-    // A front slot is left, unless an alg happened to solve a second slot
-    // with its own and took the last one too.
-    for (Slot left : unsolvedSlots(state)) {
-      if (!f2l->config().leaves(left)) {
-        return false;
-      }
-    }
-    return unsolvedSlots(state).size() <= 1;
+    return unsolvedSlots(state).empty();
   };
   f2l->selectTab(Tab::Untimed);
   QCOMPARE(f2l->phase(), Phase::Solving);
@@ -1361,7 +1351,7 @@ void GuiTest::f2lLearnAndTimed() {
   QTest::keyClick(window_.get(), Qt::Key_Tab);
   VERIFY_CONTAINS(f2l->detailHtml(), "Where the time went");
   QTest::keyClick(window_.get(), Qt::Key_Tab);
-  const std::string timedGroup = timedKey(CubeKind::Virtual, "zz-1");
+  const std::string timedGroup = timedKey(CubeKind::Virtual, "zz");
   QCOMPARE(f2l->data().timed.at(timedGroup).size(), std::size_t{1});
   QVERIFY(f2l->data().timed.at(timedGroup).back().ms > 0);
   QVERIFY(f2l->data().timed.at(timedGroup).back().moves > 0);
@@ -1397,7 +1387,7 @@ void GuiTest::f2lLearnAndTimed() {
   QTest::keyClick(window_.get(), Qt::Key_A);
   QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Revealed);
   QVERIFY(!f2l->ticking());
-  const std::string physicalGroup = timedKey(CubeKind::Physical, "zz-1");
+  const std::string physicalGroup = timedKey(CubeKind::Physical, "zz");
   QCOMPARE(f2l->data().timed.at(physicalGroup).size(), std::size_t{1});
   QCOMPARE(f2l->data().timed.at(physicalGroup).back().moves, 0);
   QVERIFY(!f2l->cubeHidden()); // back, to play the best way on
@@ -1406,7 +1396,7 @@ void GuiTest::f2lLearnAndTimed() {
   // CFOP has the cases with flipped edges too, each front and back.
   f2l->selectTab(Tab::Learn);
   F2LConfig cfop = f2l->config();
-  applyMethod(cfop, F2LMethod::CFOP);
+  cfop.eo = false;
   f2l->setConfig(cfop);
   auto *tree = f2l->findChild<QTreeWidget *>("practiceList");
   QVERIFY(tree);
@@ -1452,7 +1442,7 @@ void GuiTest::f2lLearnAndTimed() {
     QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
 
     F2LConfig zz = cfop;
-    applyMethod(zz, F2LMethod::ZZMinus1);
+    zz.eo = true;
     f2l->setConfig(zz);
     f2l->practiseCard(cfopKey);
     QCOMPARE(f2l->phase(), Phase::Choose);
@@ -1473,7 +1463,7 @@ void GuiTest::f2lLearnAndTimed() {
     QCOMPARE(f2l->phase(), Phase::Solving);
     QCOMPARE(f2l->usableSolutions().size(), std::size_t{2});
   }
-  applyMethod(cfop, F2LMethod::ZZMinus1);
+  cfop.eo = true;
   f2l->setConfig(cfop);
 
   // What was recorded is in the file.

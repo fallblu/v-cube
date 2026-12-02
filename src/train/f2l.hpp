@@ -29,10 +29,6 @@ struct F2LConfig {
   // Every edge is oriented for the F/B axis and stays so (ZZ): solutions
   // never use quarter turns of F or B, or wide turns.
   bool eo = true;
-  // F2L - 1: one slot is left for the last-slot step...
-  bool lastSlot = true;
-  // ...which may be any of these (by Slot: FR, FL, BL, BR).
-  std::array<bool, kSlots> lsSlots{true, true, false, false};
   // Moves besides R, U and L that solutions may use.
   bool dMoves = true;
   bool halfFB = true; // F2 and B2
@@ -40,33 +36,21 @@ struct F2LConfig {
 
   PairMoves moves() const;
   Edges edges() const { return eo ? Edges::Oriented : Edges::Any; }
-  bool leaves(Slot s) const {
-    return lastSlot && lsSlots[static_cast<std::size_t>(s)];
-  }
   friend bool operator==(const F2LConfig &, const F2LConfig &) = default;
 };
 
-// The methods offered: ZZ F2L - 1 (ZZ-CT), ZZ F2L (ZZ-OP, ZZ-A), CFOP F2L
-// and CFOP F2L - 1.
-enum class F2LMethod : std::uint8_t { ZZMinus1, ZZ, CFOP, CFOPMinus1 };
-inline constexpr int kF2LMethods = 4;
-std::string_view methodId(F2LMethod m); // "zz-1", "zz", "cfop", "cfop-1"
-std::optional<F2LMethod> methodFromId(std::string_view id);
-std::string_view methodName(F2LMethod m);
-// Sets `eo` and `lastSlot` for the method; the rest is kept.
-void applyMethod(F2LConfig &config, F2LMethod m);
-F2LMethod methodOf(const F2LConfig &config);
+// The group a config's drills and times are kept under, and its name.
+std::string_view f2lGroupId(const F2LConfig &c); // "zz" or "cfop"
+std::string_view f2lName(const F2LConfig &c);    // "ZZ F2L" or "CFOP F2L"
 
 bool crossSolved(const CubieCube &c);
 bool edgesOriented(const CubieCube &c);
 // The cross is done, and EO with it when the method has EO.
 bool f2lBase(const CubieCube &c, const F2LConfig &config);
 std::vector<Slot> unsolvedSlots(const CubieCube &c);
-// The method's F2L is done: the base holds and every slot is solved, or
-// (F2L - 1) all but one that may be left.
+// The F2L is done: the base holds and every slot is solved.
 bool f2lDone(const CubieCube &c, const F2LConfig &config);
-// The pairs still to solve at least: the unsolved slots, less the one
-// that can be left.
+// The pairs still to solve: the unsolved slots.
 int pairsLeft(const CubieCube &c, const F2LConfig &config);
 
 // --- pair cases --------------------------------------------------------------
@@ -151,11 +135,9 @@ std::vector<std::string> pairCardPool(Edges edges);
 // open and the others solved: the state its solutions are chosen for.
 std::optional<CubieCube> cardState(const PairCard &card, Edges edges, Rng &rng);
 // A card's case to practise: the pair in one of the side's two slots, the
-// slots its pieces sit in open and the others solved, except that the
-// method's last slot may be left open (with `leaveOpen`).
+// slots its pieces sit in open and the others solved.
 std::optional<PairSetup> cardSetup(const PairCard &card,
-                                   const F2LConfig &config, bool leaveOpen,
-                                   Rng &rng);
+                                   const F2LConfig &config, Rng &rng);
 
 // Moves written for the side's own slot as they are done for `slot`, and
 // back: mirrored left to right for the side's other slot.

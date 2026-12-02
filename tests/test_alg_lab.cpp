@@ -573,9 +573,6 @@ TEST_CASE("the ids kept in files read back as their values", "[io]") {
   checkIds({PickMode::Random, PickMode::Weighted, PickMode::InOrder,
             PickMode::Recap},
            pickModeId, pickModeFromId);
-  using M = F2LMethod;
-  checkIds({M::ZZMinus1, M::ZZ, M::CFOP, M::CFOPMinus1}, methodId,
-           methodFromId);
 
   // Every source is written and read back in a file.
   AlgLabData d;
