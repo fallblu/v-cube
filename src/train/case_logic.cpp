@@ -427,28 +427,47 @@ std::optional<CubieCube> recolouredToCentres(const FaceletCube &f) {
   return CubieCube::fromFacelets(out);
 }
 
+// Where the next move of `text` from `pos` starts: past space, comments
+// and the "." and "*" that parseAlg passes over.
+std::size_t nextMoveAt(std::string_view text, std::size_t pos) {
+  while (pos < text.size()) {
+    if (commentAt(text, pos)) {
+      pos = commentEnd(text, pos);
+    } else if (std::isspace(static_cast<unsigned char>(text[pos])) ||
+               text[pos] == '.' || text[pos] == '*') {
+      ++pos;
+    } else {
+      break;
+    }
+  }
+  return pos;
+}
+
 // Where the text after the first `count` moves of `text` starts, when
-// those moves are whole top-level moves of their own as typed, not inside
-// brackets, a commutator or a conjugate. Anything between them and the
-// next move, such as a comment, goes with them.
+// those moves are whole top-level moves of their own as typed: bare moves,
+// or brackets with nothing after them ("(U2)", "(y U)", but not "(U)2" or
+// "(y U)'"), not inside a commutator or conjugate. Anything between them
+// and the next move, such as a comment, goes with them.
 std::optional<std::size_t> afterLeadingMoves(std::string_view text,
                                              std::size_t count) {
-  Tokens tokens = topLevelTokens(text);
-  std::size_t i = 0;
-  for (; i < tokens.list.size() && count > 0; ++i) {
-    const Token &t = tokens.list[i];
+  std::size_t end = 0;
+  for (const Token &t : topLevelTokens(text).list) {
+    if (count == 0) {
+      break;
+    }
     std::string_view token = text.substr(t.begin, t.end - t.begin);
     ParseResult moves = parseAlg(token);
-    if (token.front() == '(' || !moves || moves.alg.empty() ||
-        moves.alg.size() > count) {
+    if ((token.front() == '(' && token.back() != ')') || !moves ||
+        moves.alg.empty() || moves.alg.size() > count) {
       return std::nullopt;
     }
     count -= moves.alg.size();
+    end = t.end;
   }
   if (count > 0) {
     return std::nullopt;
   }
-  return i < tokens.list.size() ? tokens.list[i].begin : text.size();
+  return nextMoveAt(text, end);
 }
 
 } // namespace

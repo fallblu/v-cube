@@ -121,9 +121,11 @@ std::string describeCheck(const AlgCheck &check);
 // its leading y rotations (and leading U turns, when an AUF before is
 // allowed) applied to the picture. `prefix` + `rest` == the alg text
 // exactly as typed; `prefix` is what the picture already did and is shown
-// greyed. When the leading part can't be split off as typed text (it sits
-// inside brackets, a commutator or a conjugate), nothing is absorbed except
-// the AUF: prefix is empty and rest is the whole text.
+// greyed. The leading part may be bare moves or whole brackets of y and U
+// turns with nothing after them ("(U2) ", "(y U) "). When it can't be split
+// off as typed text (it sits inside brackets with a repetition or prime,
+// such as "(y U)'", or inside a commutator or a conjugate), nothing is
+// absorbed except the AUF: prefix is empty and rest is the whole text.
 //
 // Leading x and z rotations stay in the alg: they tilt the cube to do the
 // alg, not to look at the case. `rest` solves `state` with no U turn before

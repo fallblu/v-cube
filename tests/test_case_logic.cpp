@@ -584,7 +584,7 @@ TEST_CASE("cases are shown from the angle their alg starts from") {
   const std::string sune = "R U R' U R U2 R'";
   const std::string t45 = "F R U R' U' F'";
   for (const char *prefix :
-       {"", "y", "y'", "y2", "U", "U'", "U2", "y U", "U2 y'", "U y2"}) {
+       {"", "y", "y'", "y2", "U", "U'", "U2", "y U", "(U2) y'", "U y2"}) {
     checkDisplay(prefix, t, none);
     checkDisplay(prefix, jb, none);
     checkDisplay(prefix, sune, oll);
@@ -662,9 +662,10 @@ TEST_CASE("an alg's leading y is greyed, not taken off the typed text") {
             ->before == 0);
 }
 
-TEST_CASE("a leading part inside brackets is left in the alg") {
+TEST_CASE("a leading part inside a commutator or a primed bracket stays") {
   PieceMask none;
-  for (const std::string alg : {"(y U) R U R'", "[y: R U R']"}) {
+  for (const std::string alg :
+       {"[y: R U R']", "(y U)' R U R'", "(y U)2 R U R'"}) {
     INFO(alg);
     // Stored a U turn on from where the alg starts.
     CubieCube stored = stateSolvedBy(parseAlgOrEmpty(alg)) * uTurn(1);
@@ -677,6 +678,27 @@ TEST_CASE("a leading part inside brackets is left in the alg") {
     CHECK(view->rest == alg);
     // Only the AUF is done to the case.
     CHECK(view->state == stored * uTurn(fit->before));
+  }
+}
+
+TEST_CASE("leading moves are greyed before brackets and as AUF groups") {
+  PieceMask none;
+  struct Split {
+    std::string prefix, rest;
+  };
+  for (const Split &s :
+       {Split{"y ", "[R: U R' U']"}, Split{"U2 ", "[R, U]"},
+        Split{"(y U) ", "R U R'"}, Split{"(U2) y' ", "R U R'"},
+        Split{"(U) ", "R U R' U R U2 R'"}, Split{"y // look\n", "R U R'"}}) {
+    std::string alg = s.prefix + s.rest;
+    INFO(alg);
+    auto view =
+        algView(stateSolvedBy(parseAlgOrEmpty(alg)), alg, none, Aufs::Both);
+    REQUIRE(view);
+    CHECK(view->prefix == s.prefix);
+    CHECK(view->rest == s.rest);
+    CHECK(fitAlg(view->state, parseAlgOrEmpty(view->rest), none, Aufs::Both)
+              ->before == 0);
   }
 }
 
