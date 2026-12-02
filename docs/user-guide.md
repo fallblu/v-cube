@@ -4,25 +4,26 @@ What each mode does and how to use it. [keys.md](keys.md) lists every key,
 and `F1` in the app shows the current mode's.
 
 - [The window](#the-window)
-- [Alg sets](#alg-sets): [Learn](#learn), [Drill](#drill),
-  [case lists](#case-lists), [Library](#library), [Alg Lab](#alg-lab)
+- [Alg sets](#alg-sets): [notation](#notation), [Learn](#learn),
+  [Drill](#drill), [case lists](#case-lists), [Library](#library),
+  [Alg Lab](#alg-lab)
 - [Solves](#solves): [Timed](#timed), [Untimed](#untimed),
   [Move Count](#move-count), [Review](#review),
   [scramble types](#scramble-types)
-- [Practice](#practice): [Learn](#learn-1), [Inspection](#inspection), [Untimed](#untimed-1) and [Timed](#timed-1) tabs, [EO Cross](#eo-cross), [F2L](#f2l), [TSLE](#tsle)
+- [Practice](#practice): [Learn](#learn-1), [Inspection](#inspection), [Untimed](#untimed-1) and [Timed](#timed-1) tabs, [EO Cross](#eo-cross), [F2L](#f2l)
 - [Colour neutrality](#colour-neutrality),
   [the virtual cube](#the-virtual-cube), [Settings](#settings)
 
 ## The window
 
-The sidebar has **Today** and ten modes in three groups:
+The sidebar has **Today** and nine modes in three groups:
 
 | Group | Modes | Keys |
 | --- | --- | --- |
 | | Today | `Ctrl+0` |
 | Algs | Learn, Drill, Library, Alg Lab | `Ctrl+1` to `Ctrl+4` |
 | Solves | Timed, Untimed, Move Count | `Ctrl+5` to `Ctrl+7` |
-| Practice | EO Cross, F2L, TSLE | `Ctrl+8`, `Ctrl+9`, `Ctrl+-` |
+| Practice | EO Cross, F2L | `Ctrl+8`, `Ctrl+9` |
 
 The **Go** menu has them too. You can't switch modes while a solve or
 inspection is running.
@@ -30,16 +31,18 @@ inspection is running.
 **Nothing timed starts by itself.** Learn times a case from the moment
 it is shown, so it opens on a ready page and shows nothing until you press
 `Space`, and so does EO Cross's Inspection tab. Timed, Drill, Alg Lab and
-the Timed tabs of EO Cross, F2L and TSLE wait for Space or the first turn
+the Timed tabs of EO Cross and F2L wait for Space or the first turn
 anyway.
 
 - **Today** shows, for each alg set, the reviews due today, the new cases
   Learn can still bring in today, the cases queued and the cases learned.
-  The cards of F2L and TSLE mode are listed with the sets, with a button
-  that opens the mode's Learn tab. It also shows your practice streak and what you did in each mode, with
-  the time spent, today and over the last 7 days. The button at the top
-  says what to do next: review every set's due cases together, else F2L or
-  TSLE cards that are due, else learn new cases (or that nothing is due).
+  The cards of F2L mode, with EO and without, are listed with the sets,
+  with a button that opens the mode's Learn tab. It also shows your
+  practice streak and what you did in each mode, with the time spent, today
+  and over the last 7 days (F2L with and without EO together). The button
+  at the top says what to do next: review every set's due cases together,
+  else F2L cards that are due, else learn new cases (or that nothing is
+  due).
   Each row has a button to **Review due**, **Learn new** or **Open** it.
   From the keyboard, ↑ and ↓ pick a row, Enter opens it, R reviews every
   set and Space presses the button at the top. The sidebar's Today and
@@ -96,14 +99,34 @@ anyway.
 ## Alg sets
 
 An alg set is a list of cases in groups, each case with its algs. The
-built-in sets are PLL (21 cases), OLL (57), 2-look OLL (10) and 2-look PLL
-(6). They ship as case definitions with no algs, so you
-[add your own](#getting-algs-into-a-set).
+built-in sets are OCLL (7 cases), OLL (57) and PLL (21). They ship as case
+definitions with no algs, so you
+[add your own](#getting-algs-into-a-set). Sets an earlier version
+shipped that are no longer built in stay in a library that has them, as
+sets of your own.
 
 Learn and Drill share each set's ticked cases and learn queue. They offer
 only cases with at least one alg that solves them, and say how many are
 skipped. Cases are set up for the holds chosen under
 [colour neutrality](#colour-neutrality).
+
+### Notation
+
+Algs are kept and shown as you write them, and a typed alg is never
+rewritten.
+
+- `R`, `R2` and `R3` are one, two and three clockwise quarter turns;
+  `R'`, `R2'` and `R3'` the same counterclockwise. `R2` and `R2'` end in
+  the same state, and so do `R3` and `R'`, but they are not turned the
+  same way.
+- **Solving and matching** treat them as equal: an alg with `R2'` solves
+  the case it solves with `R2`, Learn and Drill accept either, and the
+  Library and Alg Lab file them as one alg and count the same moves.
+- **Fingertricks and the text** don't: the fingertricks of `R3` (a wrist
+  turned the long way) are not those of `R'`, a half turn is planned the
+  way it is written, and the algs are listed as typed.
+- Generated algs have their half turns spelled for the hands, see
+  [Alg Lab](#alg-lab).
 
 ### Learn
 
@@ -340,7 +363,8 @@ set's case tree, and the selected case with its diagram, group and algs.
 **Algs.** A case can have several. Type one under the list to add it; drag
 or Alt+Up / Alt+Down to reorder; double-click or F2 to edit; Delete to
 remove. Every alg is checked against its case and shows the result:
-`(U') … (U2), 14 moves` for a pass, or `leaves 3 corners unsolved (U
+`(U') … (U2), 14 moves` for a pass (the AUFs are notes beside the alg,
+and the alg's own text is as you typed it), or `leaves 3 corners unsolved (U
 layer)` or `can't read at character 7` for a fail. Moves are counted in
 HTM. Failing algs are kept with a warning, and **Check algs…**
 (Ctrl+Shift+K) lists them all.
@@ -350,10 +374,18 @@ alg**). Each case is drawn, and set up in Learn and Drill, from the angle
 its main alg starts from: a leading `y`, `y'`, `y2` or U turn is done to
 the case.
 
+**The picture follows the selected alg.** Select another alg of the case
+and the diagram turns to where that alg starts, and the algs' checks use
+it too, so the picture and an alg's AUF never refer to different sides.
+Alg Lab does the same. A leading `y` or U turn, or a `(U2)` group with
+nothing after it, is the part the picture has already done, and is shown
+greyed in front of the alg; the AUF is a separate note beside it.
+
 Right-click > **Respell for hands** puts the alg, written for the chosen
 grip profile, in the new-alg field: the same turns, some done as wide
-turns or after a rotation where that takes fewer regrips. The alg you
-typed stays as it is; add the new one or not.
+turns, slices or after a rotation where that takes fewer regrips. It only
+proposes: the alg you typed stays as it is, and you add the new one or
+not.
 
 **Set properties…** (double-click a set, or Alt+Enter) has, with each
 option explained:
@@ -436,26 +468,36 @@ set** and **Make main alg** edit the set (Ctrl+Z takes them back),
 **Remove** forgets kept candidates and **Clear times…** forgets the
 selected algs' times. Right-click > **Respell for hands** adds each
 selected alg, written for the grip profile, as a new candidate beside it:
-the same turns, some done as wide turns or after a rotation where that
-takes fewer regrips. The algs you typed stay as they are. The list takes the keyboard too: the arrow keys
-select algs (Shift for several), Enter adds them to the session and
-Delete removes them.
+the same turns, some done as wide turns, slices or after a rotation where
+that takes fewer regrips. It never replaces an alg: the ones you typed stay
+as they are. The list takes the keyboard too: the arrow keys select algs
+(Shift for several), Enter adds them to the session and Delete removes
+them.
+
+**The picture** above the list shows the case from where the selected alg
+starts, and changes as the selection does. A leading `y` or U turn is
+shown greyed, as in [Library](#library); the rows stay where they are when
+the selection changes.
 
 **The generator** (fold it away with the **Generator** button) finds every
 alg of a move set that solves the case, shortest first.
 
-- **Move set**: a preset from `<U, R>` to all faces, one of your own, or
+- **Move set**: a preset from `<U, R>` to all faces (among them `<U, R, r,
+  M>`, `<U, R, F, S>` and `<U, R, r, M, S>`), one of your own, or
   **Custom…**: a grid of every face, wide turn and slice, also typed as
   text (`R, U, F2`; a 2 means half turns only, a 1 quarter turns only).
-  Name it to keep it as a preset.
+  Name it to keep it as a preset. The default is `U, R, r, M`; a saved
+  `U, R, F`, the old default, becomes it once (pick it again and it stays).
 - **Shortest +** stops that many moves after the shortest alg found;
   **Every length** goes on to the limit. **Up to** is the longest alg
   searched for and **at most** caps the number of algs. Lengths are in
   STM.
-- Algs found are written for the profile's grips (the two-handed grips
-  for a move profile): wide turns where the move set has them and they
-  save regrips, and each half turn the way it is turned. They stay in the
-  move set, gain no rotations and keep their move counts.
+- Algs found are respelled for the hands, by the profile's grips (the
+  two-handed grips for a move profile): wide turns and slices where the
+  move set has them and they save regrips, and each half turn the way it
+  is turned. They stay within the search's move set, gain no rotations
+  and keep their move counts. To add rotations, use **Respell for hands**
+  on the result.
 - AUF is allowed as the case allows it, and an alg never starts or ends
   with a U turn that would only be that AUF. Algs never turn a layer twice
   running.
@@ -469,13 +511,18 @@ alg of a move set that solves the case, shortest first.
 
 - **Two-handed grips** (the default) is a grip profile: the score is the
   cheapest way to turn the alg with two hands, summing a fingertrick for
-  each move and the regrips between them.
+  each move and the regrips between them. Each hand has its own grips and
+  regrips, and a hand may turn an `x` rotation with its wrist while the
+  other lets go.
 - **Right-handed 2H** and **One-handed (right)** are move profiles: each
   move has a cost, with extra costs for changing axis and for awkward
   pairs of moves in a row.
 
 **Profile…** edits the chosen profile, copies it, makes a new grip
-profile, deletes it or restores the built-in ones.
+profile, deletes it or restores the built-in ones. When a newer version
+brings new fingertricks, built-in profiles you never edited are updated
+with them; one you edited is kept as it is, and a note says so once
+(restore the built-in profiles to get the new tricks).
 
 **Fingertricks.** Under the candidates, the selected alg is shown as it is
 best turned, by the chosen grip profile. A hand's grip is where its thumb
@@ -496,19 +543,23 @@ hand and finger, how it turns, the grips it starts from, how it moves the
 thumb, and its cost. Turn off tricks you don't use, change costs or add
 tricks; **Standard tricks** restores the defaults. The costs of a regrip,
 a regrip under cover of the other hand, strain, starting away from home
-and one finger turning two moves running are there too. Moves no trick
-turns (`E`, `S`, wide `u`) cost a flat amount.
+and one finger turning two moves running are there too. Every slice and wide
+move has a trick; a move left without one (all its tricks turned off)
+costs a flat amount.
 
 The standard tricks:
 
 | Layer | Tricks |
 | --- | --- |
-| U | index flicks (`U` right, `U'` left), double flicks from home (`U2`), index pushes the other way |
-| R, L, `r`, `l` | the wrists |
-| D | ring-finger pulls and pushes from home, right ring double pull (`D2`) |
-| F | right index from the top (thumb down), right ring from below (thumb up), the thumbs from the front, left index from the top (thumb down), a slower right index reach |
-| B | right index from below (thumb up), right ring from the top (thumb down), left index from below (thumb up) |
-| `M` | right ring finger |
+| U | index flicks (`U` right, `U'` left), double flicks from home (`U2`, `U2'`), index pushes the other way |
+| R, L, `r`, `l` | the wrists, a half turn as two steps the way it is written (`R2`, `R2'`) and `R3` and `R3'` as three quarters of it |
+| D | ring-finger pulls and pushes from home, doubles (`D2`, `D2'`) |
+| F | right index from the top (thumb down), right ring from below (thumb up), the thumbs from the front, left index from the top (thumb down), a slower right index reach; half turns each finger's natural way |
+| B | right index from below (thumb up), right ring from the top (thumb down), left index from below (thumb up); half turns each finger's natural way |
+| `u`, `d`, `f`, `b` | as the face, a little heavier |
+| `M` | ring fingers from below (a push is `M'`, a pull `M`) |
+| `S` | right ring finger pushes, left index flicks `S'` |
+| `E` | ring-finger pulls, as `D` (left, `E`) and `D'` (right, `E'`) |
 | rotations | `x`, `x'`, `x2` and `x2'` with the right wrist (`x` and `x'` with the left too) while the other hand lets go; every rotation as both hands letting go and taking the cube again at home |
 
 #### Test tab
@@ -665,22 +716,22 @@ Timed and Untimed offer:
 
 ## Practice
 
-Three modes that take a ZZ solve a step at a time: **EO Cross**, **F2L**
-and **TSLE**. They work the same way. Each has three tabs:
+Two modes that take a ZZ solve a step at a time: **EO Cross** and **F2L**.
+They work the same way. Each has its tabs:
 
-- **Learn** (F2L and TSLE): one case at a time, as cards, untimed on the
-  virtual cube.
+- **Learn** (F2L): one case at a time, as cards, untimed on the virtual
+  cube.
 - **Inspection** (EO Cross): plan the step within an inspection time,
   then do it blind.
-- **Untimed**: the whole step on the virtual cube at your own pace, for
-  efficiency: a line on each pair or trigger as you go, then how the solve
-  compares with the best.
+- **Untimed**: the whole step at your own pace, for efficiency, on the
+  virtual cube (a line on each pair as you go, then how the solve compares
+  with the best) or a physical one.
 - **Timed**: the whole step against the clock, on the virtual cube or a
   physical one, for speed.
 
 **States are what a solve gives you.** EO Cross starts from a random-state
-scramble, F2L from a random state with the cross (and EO) done, TSLE from
-a random last-slot state. Nothing is picked by how your last tries went.
+scramble, F2L from a random state with the cross (and EO, if it is on)
+done. Nothing is picked by how your last tries went.
 
 ### Learn
 
@@ -718,7 +769,7 @@ again, unrecorded and ungraded.
 **The list** on the left shows the cards with when they are due (new, due,
 or in how long), their reviews and lapses. Double-click a case to practise
 it at once, ungraded. Above the list are the counts due, new left today
-and learned. F2L and TSLE cards also appear in [Today](#the-window).
+and learned. F2L cards also appear in [Today](#the-window).
 
 ### Inspection
 
@@ -740,17 +791,27 @@ looked and how far over the optimum the plans were lately.
 
 ### Untimed
 
-The whole step on the virtual cube, at your own pace. As each unit goes
-in, a line under the cube says how it went: in F2L whether it was the
-best pair to do then and how its solution compares with the best for it;
-in TSLE whether the trigger was the best from that AUF, good, or not. At
-the end the verdict compares the whole solve with the best way, and `Tab`
-shows it unit by unit. `Shift+Space` gives up, as in Learn, and after
-the verdict `Delete` deletes the try. A solve under way is still there
-when you come back to the mode.
+The whole step, at your own pace, on the virtual cube or a physical one
+(**Cube** in the bar).
+
+- **Virtual cube**: as each unit goes in, a line under the cube says how
+  it went: in F2L whether it was the best pair to do then and how its
+  solution compares with the best for it. At the end the verdict compares
+  the whole solve with the best way, and `Tab` shows it unit by unit.
+  `Shift+Space` gives up, as in Learn, and after the verdict `Delete`
+  deletes the try. A solve under way is still there when you come back to
+  the mode.
+- **Physical cube**: a scramble is shown and the cube is hidden. Scramble
+  your cube and solve the step on it, then press `Space`: the try ends and
+  the details open with the best solutions, the optimal ones for an EO
+  Cross, or in F2L the best route through the pairs. Nothing on the
+  screen is judged, so the try has no move count. `Esc` does nothing while
+  you solve, and `Shift+Space` gives up. The try is recorded apart from
+  the virtual cube's, under `physical/` and its group.
 
 The list shows your solves, their moves lately and how far over the best
-they were.
+they were, for the cube chosen. **Clear these solves…** clears only that
+cube's.
 
 ### Timed
 
@@ -777,8 +838,8 @@ deletes the attempt, `Enter` plays the best solution, `Space` goes on and
 `Esc` gives the same state again, unrecorded.
 
 **The list** shows your solves, mean (of the last 12), best and TPS per
-group, kept apart for the two cubes: per step in EO Cross, per method in
-F2L, per starting case in TSLE.
+group, kept apart for the two cubes: per step in EO Cross, and in F2L for
+the EO setting on (ZZ F2L) and off (CFOP F2L).
 
 ### EO Cross
 
@@ -789,7 +850,8 @@ from another. Your moves (HTM) are compared with the **optimum**: the
 shortest solution over all those holds for the state on the cube.
 
 EO Cross has no finite list of cases, so it has no cards: its tabs are
-[Inspection](#inspection), [Untimed](#untimed-1) and [Timed](#timed-1).
+[Inspection](#inspection), [Untimed](#untimed-1) (virtual or physical) and
+[Timed](#timed-1).
 
 **The details** list every hold with its optimum and a few optimal
 solutions that aren't reorderings of each other. For an EO Cross they
@@ -799,17 +861,22 @@ and EO Cross were first done, and each part shows its moves and what it
 
 ### F2L
 
-**The bar** sets the F2L of your method:
+**The bar** has the **EO** box, on by default:
 
-- **F2L**: *ZZ F2L - 1 (ZZ-CT)*, the default, leaves one slot for the
-  last-slot step; *ZZ F2L* solves all four; *CFOP F2L* and *CFOP F2L - 1*
-  are the same without EO. In the ZZ methods no solution shown ever breaks
-  EO.
-- **Last slot** (F2L - 1): the slots that may be the one left; FR and FL
-  by default.
+- **EO on** is ZZ F2L: EO and the cross are done at the start, and no
+  solution shown ever breaks EO.
+- **EO off** is CFOP F2L: the cross is done and the edges aren't oriented.
 
-Solutions are searched for with every move the method allows: R, U, L, D,
-F2 and B2 in ZZ, and also F, B and wide turns without EO (a wide turn
+The two are separate: each keeps its own cards, Untimed solves and Timed
+solves (in `f2l.json` with EO and `f2l-noeo.json` without, see
+[file-formats.md](file-formats.md#eo-cross-and-f2l)), and
+[Today](#the-window) counts both. Changing the box switches to the other
+setting's cards and records, and drops the undo. A setting saved by an earlier
+version (with the method list) is read once: ZZ methods become EO on, CFOP
+methods EO off.
+
+Solutions are searched for with every move the setting allows: R, U, L, D,
+F2 and B2 with EO, and also F, B and wide turns without it (a wide turn
 costs 1.0 on top of your profile's cost); never slices or rotations.
 Those within two moves of the shortest are ranked by **cost**: the
 fingertrick cost under the score profile chosen in Alg Lab.
@@ -818,11 +885,10 @@ The cube is in the **flat view** by default, which hides what a real cube
 hides: the back slots and the back of the top layer.
 
 **Learn** has a card for each pair case for the **front** slots and
-another for the **back** ones: 166 for a ZZ F2L (334 without EO), by where
-the corner and edge are, seen for the front-right slot. A card is set up
-in one of its side's two slots with the pair ringed and the other slots
-solved (but for those its pieces sit in, and perhaps the slot ZZ-CT
-leaves open).
+another for the **back** ones: 166 with EO (334 without), by where the
+corner and edge are, seen for the front-right slot. A card is set up in
+one of its side's two slots with the pair ringed and the other slots
+solved (but for those its pieces sit in).
 
 - **Choosing solutions**: when a case comes in you choose the solutions
   you'll use for it, from its best 8 for the side's own slot (FR or BR;
@@ -832,9 +898,9 @@ leaves open).
   solution plays it on the cube, and the field under the list takes one of
   your own, as done for the slot shown. `Enter` confirms. After a try of
   the card, `0` changes them (`Esc` leaves them as they were). Solutions
-  a method doesn't allow (an F quarter turn chosen with CFOP, under ZZ)
-  don't count with it: a case with none left is chosen for again, and the
-  others are kept for the method they were chosen with.
+  the setting doesn't allow (an F quarter turn chosen without EO, with EO
+  on) don't count with it: a case with none left is chosen for again, and
+  the others are kept for the setting they were chosen with.
 - **Good** is one of your solutions, from any AUF and however the cube was
   turned, or anything that costs no more than the cheapest of them; `+`
   then adds what you did to your solutions. `Tab` while solving shows a
@@ -844,43 +910,9 @@ leaves open).
 cost, and how far that was over the cheapest way found from the start
 (the order of pairs and their solutions together). The details list each
 pair with your moves, the best solution from where you were, and the pair
-that would have been best to do then.
-
-### TSLE
-
-ZZ-CT's last-slot step. With EO done and three slots solved, TSLE inserts
-the last slot's edge and orients the five remaining corners. It is done
-with the slot's three triggers (`R U R'`, `R U' R'` and `R U2 R'` for
-front-right, each after a U turn if needed) until the step is done or an
-OCLL is left, which an OCLL alg finishes.
-
-There are 104 cases, the seven OCLLs among them. The mode doesn't hold one
-trigger per case; from every state it knows **every good trigger**:
-
-- A trigger is **good** when it is on a way to the end with the fewest
-  steps (triggers plus the closing OCLL). No case needs more than three.
-- The **best** is the good trigger with the fewest moves to the end from
-  the current AUF.
-- Where a way with one more step has fewer moves in all, the details say
-  so, but it doesn't count as good.
-
-**Last slot** picks the slots practised (FR and FL by default). Each
-state uses one at random, with that slot's triggers (`L' U L` for
-front-left); a case is tracked once whatever the slot. OCLL algs are shown
-as written, never mirrored, and **OCLL algs…** changes them.
-
-- **Learn**: a case at a random AUF; do the next step. There are 97
-  cards, the cases with fewest steps left first (the OCLLs are known algs
-  and have none). Any good trigger is **Good**; the verdict says whether
-  it was the best from that AUF. `Tab` shows the best step.
-- **Untimed and Timed**: the whole step, through the closing OCLL. An
-  OCLL alg joined on to the trigger before it (`R' R` cancelling) counts
-  joined, as the best way does. The details compare the solve trigger by
-  trigger.
-
-A name such as `UF CW 0120` gives the edge (UF, or FR for in the slot),
-the slot corner's place (N oriented, CW, CCW) and the twists at URF, UFL,
-ULB and UBR.
+that would have been best to do then. On a physical cube (Untimed) there
+are no moves to judge: `Space` ends the try and the details show the best
+route through the pairs.
 
 ## Colour neutrality
 
