@@ -104,10 +104,9 @@ void AlgLabPage::appendToTable() {
 void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
                               std::size_t from, TableFill &fill,
                               const QString *selected) {
-  const std::string mainAlg =
-      case_->setAlgs.empty()
-          ? std::string()
-          : labAlgKey(case_->setAlgs.front());
+  const std::string mainAlg = case_->setAlgs.empty()
+                                  ? std::string()
+                                  : labAlgKey(case_->setAlgs.front());
   const LabAttemptGroups attempts(store_.attempts(), case_->key);
   const ErgoProfile &prof = profile();
   CubeKind cube =
@@ -136,7 +135,7 @@ void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
       continue;
     }
     int row = fill.shown++;
-    auto *algItem = new QTableWidgetItem(r.shown);
+    auto *algItem = new AlgItem(r.shown);
     algItem->setFlags(algItem->flags() & ~Qt::ItemIsEditable);
     algItem->setData(Qt::UserRole, qs(r.key));
     if (!r.fit) {
@@ -204,16 +203,15 @@ void AlgLabPage::refreshFollow() {
   FollowedAlg now = followFor(currentAlg());
   const bool changed = now.key != follow_.key || now.state != follow_.state;
   follow_ = std::move(now);
-  pictureShown_ = maskedFacelets(follow_.state, case_->spec.mask,
-                                 case_->spec.free);
+  pictureShown_ =
+      maskedFacelets(follow_.state, case_->spec.mask, case_->spec.free);
   diagram_->setPixmap(labDiagram(*case_, follow_.state, settings_,
                                  diagram_->width(), devicePixelRatioF()));
   if (!changed) {
     return;
   }
-  // Each alg as the picture now sees it.
-  const bool sorting = table_->isSortingEnabled();
-  table_->setSortingEnabled(false);
+  // Each alg as the picture now sees it. Rows stay in their order, which
+  // the cells sort by the alg and not by this text.
   QSignalBlocker blockSelection(table_);
   for (int row = 0; row < table_->rowCount(); ++row) {
     QTableWidgetItem *item = table_->item(row, ColAlg);
@@ -223,7 +221,6 @@ void AlgLabPage::refreshFollow() {
     const std::string key = item->data(Qt::UserRole).toString().toStdString();
     item->setText(candidateCache_.of(*case_, key, follow_).shown);
   }
-  table_->setSortingEnabled(sorting);
 }
 
 void AlgLabPage::updateGrips() {
@@ -335,10 +332,10 @@ void AlgLabPage::addToSet(SetAlg how) {
   int added = 0;
   for (const std::string &a : algs) {
     // By effect: "R U2' R'" is "R U2 R'", which the set has already.
-    auto it = std::find_if(newAlgs.begin(), newAlgs.end(),
-                           [&](const std::string &x) {
-                             return hasAlg(std::vector<std::string>{x}, a);
-                           });
+    auto it =
+        std::find_if(newAlgs.begin(), newAlgs.end(), [&](const std::string &x) {
+          return hasAlg(std::vector<std::string>{x}, a);
+        });
     if (makeMain) {
       std::string text = it != newAlgs.end() ? *it : a;
       if (it != newAlgs.end()) {

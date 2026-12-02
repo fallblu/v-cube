@@ -60,9 +60,8 @@ QPixmap labDiagram(const ResolvedCase &c, const CubieCube &shown,
   CubeLook look;
   look.scheme = settings.scheme;
   look.map = colourMapOf(kWcaHold);
-  return cube_painter::diagram(
-      maskedFacelets(shown, c.spec.mask, c.spec.free), c.spec.view, size, look,
-      dpr);
+  return cube_painter::diagram(maskedFacelets(shown, c.spec.mask, c.spec.free),
+                               c.spec.view, size, look, dpr);
 }
 
 FollowedAlg followedAlg(const ResolvedCase &c, const std::string &selected) {
@@ -85,40 +84,50 @@ const CandidateFacts &CandidateCache::of(const ResolvedCase &c,
                                          const std::string &alg,
                                          const FollowedAlg &follow) {
   if (c.state != state_ || c.free != free_ || c.aufBefore != aufBefore_ ||
-      c.aufAfter != aufAfter_ || follow.key != followKey_ ||
-      follow.state != picture_) {
+      c.aufAfter != aufAfter_) {
     facts_.clear();
-    followKey_ = follow.key;
-    picture_ = follow.state;
     state_ = c.state;
     free_ = c.free;
     aufBefore_ = c.aufBefore;
     aufAfter_ = c.aufAfter;
+    followKey_ = follow.key;
+    picture_ = follow.state;
+  }
+  if (follow.key != followKey_ || follow.state != picture_) {
+    followKey_ = follow.key;
+    picture_ = follow.state;
+    ++followGeneration_;
   }
   auto found = facts_.find(alg);
-  if (found != facts_.end()) {
-    return found->second;
+  if (found == facts_.end()) {
+    CandidateFacts f;
+    f.key = labAlgKey(alg);
+    f.moves = parseAlgOrEmpty(f.key);
+    f.counts = moveCounts(f.moves);
+    f.rotations = std::any_of(f.moves.begin(), f.moves.end(),
+                              [](Move m) { return isRotation(m.type); });
+    if (!f.moves.empty()) {
+      f.fit = fitAlg(c.state, f.moves, c.free, aufsOf(c));
+    }
+    found =
+        facts_.emplace(alg, Entry{std::move(f), followGeneration_ - 1}).first;
   }
-  CandidateFacts f;
-  f.key = labAlgKey(alg);
-  f.moves = parseAlgOrEmpty(f.key);
-  f.counts = moveCounts(f.moves);
-  f.rotations = std::any_of(f.moves.begin(), f.moves.end(),
-                            [](Move m) { return isRotation(m.type); });
-  if (!f.moves.empty()) {
-    f.fit = fitAlg(c.state, f.moves, c.free, aufsOf(c));
+  Entry &e = found->second;
+  if (e.generation != followGeneration_) {
+    CandidateFacts &f = e.facts;
+    e.generation = followGeneration_;
+    if (f.fit) {
+      // From the picture: none for the alg it follows, the rest as needed.
+      auto fromPicture = f.key == follow.key
+                             ? std::optional<AufFit>(AufFit{})
+                             : fitAlg(follow.state, f.moves, c.free, aufsOf(c));
+      f.shown = fromPicture ? qs(withAufs(f.key, *fromPicture)) : qs(f.key);
+    } else {
+      AlgCheck check = checkAlg(c.state, f.key, c.free, aufsOf(c));
+      f.shown = qs(f.key) + "   (" + qs(describeCheck(check)) + ")";
+    }
   }
-  if (f.fit) {
-    // From the picture: none for the alg it follows, the rest as it needs.
-    auto fromPicture = f.key == follow.key
-                           ? std::optional<AufFit>(AufFit{})
-                           : fitAlg(follow.state, f.moves, c.free, aufsOf(c));
-    f.shown = fromPicture ? qs(withAufs(f.key, *fromPicture)) : qs(f.key);
-  } else {
-    AlgCheck check = checkAlg(c.state, f.key, c.free, aufsOf(c));
-    f.shown = qs(f.key) + "   (" + qs(describeCheck(check)) + ")";
-  }
-  return facts_.emplace(alg, std::move(f)).first->second;
+  return e.facts;
 }
 
 std::vector<CandidateRow> candidateRows(const ResolvedCase &c,
@@ -143,6 +152,10 @@ std::vector<CandidateRow> candidateRows(const ResolvedCase &c,
     add(cand.alg, cand.source, false);
   }
   return rows;
+}
+
+bool AlgItem::operator<(const QTableWidgetItem &other) const {
+  return data(Qt::UserRole).toString() < other.data(Qt::UserRole).toString();
 }
 
 SortItem::SortItem(const QString &text, std::optional<double> key)

@@ -90,7 +90,14 @@ private:
   PieceMask free_;
   bool aufBefore_ = true;
   bool aufAfter_ = true;
-  std::unordered_map<std::string, CandidateFacts> facts_;
+  // What the picture followed when each alg's `shown` was worked out; the
+  // rest of its facts depend on the case alone.
+  unsigned followGeneration_ = 0;
+  struct Entry {
+    CandidateFacts facts;
+    unsigned generation = 0;
+  };
+  std::unordered_map<std::string, Entry> facts_;
 };
 
 // One candidate as the page lists it.
@@ -104,6 +111,14 @@ std::vector<CandidateRow> candidateRows(const ResolvedCase &c,
                                         const AlgLabStore &store,
                                         CandidateCache &cache,
                                         const FollowedAlg &follow);
+
+// The alg cell of a row: sorts by the alg (its Qt::UserRole), not by the
+// text shown, which changes with the alg the picture follows.
+class AlgItem : public QTableWidgetItem {
+public:
+  using QTableWidgetItem::QTableWidgetItem;
+  bool operator<(const QTableWidgetItem &other) const override;
+};
 
 // A table cell that sorts by a number (missing values last) rather than
 // its text.

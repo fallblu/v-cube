@@ -283,7 +283,8 @@ QTableWidget *candidateTable(const QWidget *lab) {
 }
 
 // Removes the candidates `algs` from Alg Lab's table (the set's algs stay).
-void removeCandidates(const QWidget *lab, const std::vector<std::string> &algs) {
+void removeCandidates(const QWidget *lab,
+                      const std::vector<std::string> &algs) {
   QTableWidget *candidates = candidateTable(lab);
   auto *remove = lastChild<QPushButton>(
       lab, [](QPushButton *b) { return b->text() == "Remove"; });
@@ -295,9 +296,9 @@ void removeCandidates(const QWidget *lab, const std::vector<std::string> &algs) 
     for (const std::string &alg : algs) {
       if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
           qs(labAlgKey(alg))) {
-        candidates->selectionModel()->select(
-            candidates->model()->index(r, 0),
-            QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        candidates->selectionModel()->select(candidates->model()->index(r, 0),
+                                             QItemSelectionModel::Select |
+                                                 QItemSelectionModel::Rows);
       }
     }
   }
@@ -4453,6 +4454,25 @@ void GuiTest::algLabPictureFollowsSelection() {
   QVERIFY(lab->pictureShown() == pictureOne);
   QVERIFY(!text(first).contains("(U"));
   QVERIFY(text(second).contains("(U"));
+  // Sorted by alg, the rows stay where they are as the selection moves.
+  candidates->sortByColumn(0, Qt::AscendingOrder);
+  auto order = [&] {
+    QStringList keys;
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      keys << candidates->item(r, 0)->data(Qt::UserRole).toString();
+    }
+    return keys;
+  };
+  const QStringList sorted = order();
+  for (const std::string &alg : {first, second, first}) {
+    candidates->clearSelection();
+    candidates->selectRow(rowOf(alg));
+    QCOMPARE(order(), sorted);
+    QCOMPARE(candidates->currentItem()->data(Qt::UserRole).toString(),
+             qs(labAlgKey(alg)));
+    QCOMPARE(candidates->selectionModel()->selectedRows().size(), 1);
+  }
+  candidates->sortByColumn(1, Qt::AscendingOrder);
   removeCandidates(lab, {first, second}); // for the tests that follow
 }
 

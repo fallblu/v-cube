@@ -74,7 +74,7 @@ private:
   struct Current {
     std::size_t entry = 0;
     ResolvedCase c;
-    std::string alg;  // the entry's alg
+    std::string alg;   // the entry's alg
     QString shownAlg;  // as it is done from the setup
     QString shownHtml; // as typed, the part the picture did greyed
     CubieCube setup;
