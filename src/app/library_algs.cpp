@@ -432,7 +432,8 @@ void LibraryPage::respellAlg(int row) {
   }
   const GripModel grips = labRespellGrips(lab_, scoreProfileName());
   std::string text = toString(handSpelling(parsed.alg, grips));
-  if (text == labAlgKey(typed)) {
+  // Empty for an alg of rotations only: nothing to turn, nothing to offer.
+  if (text.empty() || text == labAlgKey(typed)) {
     emit message(
         tr("\"%1\" is already spelled best for the hands.").arg(qs(typed)));
     return;

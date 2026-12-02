@@ -4900,6 +4900,16 @@ void GuiTest::respellForHandsOnlyProposes() {
   field->undo();
   QCOMPARE(field->text(), QString("R U R'"));
 
+  // Only a rotation: nothing to propose, and the field keeps what it held.
+  QVERIFY(library->setCaseAlgs("pll", "Aa", {typed, "y"}, "Set algs"));
+  QCOMPARE(algs->topLevelItemCount(), 2);
+  chose = false;
+  pick.start(20);
+  emit algs->customContextMenuRequested(
+      algs->visualItemRect(algs->topLevelItem(1)).center());
+  QVERIFY(chose);
+  QCOMPARE(field->text(), QString("R U R'"));
+
   field->clear();
   QVERIFY(library->setCaseAlgs("pll", "Aa", saved, "Set algs"));
   window_->activateWindow(); // the menu took it
