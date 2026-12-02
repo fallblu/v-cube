@@ -288,7 +288,7 @@ void LibraryPage::storeAlgTexts(const QString &text, const std::string &caseId,
     if (alg.empty()) {
       continue;
     }
-    if (std::find(algs.begin(), algs.end(), alg) != algs.end()) {
+    if (hasAlg(algs, alg)) {
       emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(alg)));
       refreshAlgList(); // back to what it was
       return;
@@ -365,7 +365,7 @@ void LibraryPage::addAlg() {
   if (!c || text.empty()) {
     return;
   }
-  if (std::find(c->algs.begin(), c->algs.end(), text) != c->algs.end()) {
+  if (hasAlg(c->algs, text)) {
     emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(text)));
     return;
   }

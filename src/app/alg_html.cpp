@@ -29,9 +29,13 @@ QString movesHtml(const Alg &moves, std::optional<std::size_t> mark) {
   for (std::size_t i = 0; i < moves.size(); ++i) {
     Move m = moves[i];
     bool marked = mark == i;
+    // Two quarter turns the same way are shown as the half turn they make,
+    // written that way: R' R' as R2'.
     if (!merged.empty() && !marked && !merged.back().marked &&
-        merged.back().move == m && m.amount != 2) {
-      merged.back().move.amount = 2;
+        merged.back().move == m && quarterTurns(m) == 1) {
+      int half = 2 * writtenTurns(m);
+      merged.back().move = {m.type, 2,
+                            static_cast<std::int16_t>(half == 2 ? 0 : half)};
     } else {
       merged.push_back({m, marked});
     }

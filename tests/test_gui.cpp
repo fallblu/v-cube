@@ -2,6 +2,7 @@
 // keys go in as QTest events and what was saved is read back from the data
 // folder. The settings and data folders are temporary ones, set before the
 // QApplication exists, so the user's own data is never read or written.
+#include "app/alg_html.hpp"
 #include "app/alglab_dialogs.hpp"
 #include "app/alglab_page.hpp"
 #include "app/app_settings.hpp"
@@ -444,6 +445,7 @@ private slots:
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
   void practiceResultsAreWorded();
+  void doneMovesAreShownAsTurned();
   void practiceKeysFollowThePhase();
   void themeColoursAreReadable();
   void pagesTakeTheKeyboard();
@@ -2385,6 +2387,13 @@ double contrast(const QColor &a, const QColor &b) {
 }
 
 } // namespace
+
+void GuiTest::doneMovesAreShownAsTurned() {
+  // Two quarter turns the same way show as the half turn they make, in the
+  // direction they were turned; a half turn keeps its spelling.
+  QCOMPARE(movesHtml(parseAlgOrEmpty("R R U' U' R2' R3 R3"), std::nullopt),
+           QString("R2 U2' R2' R3 R3"));
+}
 
 void GuiTest::practiceResultsAreWorded() {
   // The splits: a part's time runs from the end of the one before, its

@@ -306,7 +306,8 @@ void paint3D(QPainter &p, const QRectF &area, const FaceletCube &cube,
   int turnAxis = -1;
   if (turn) {
     turnAxis = moveAxis(turn->move.type);
-    int quarters = turn->move.amount == 3 ? -1 : turn->move.amount;
+    // As written: R2' turns counterclockwise, R3 three quarters clockwise.
+    int quarters = writtenTurns(turn->move);
     double angle = moveRotationSign(turn->move.type) * 90.0 * quarters *
                    std::clamp(turn->progress, 0.0, 1.0);
     turnMatrix.rotate(static_cast<float>(angle), axisVector(turnAxis));

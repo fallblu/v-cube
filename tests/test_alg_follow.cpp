@@ -148,6 +148,14 @@ TEST_CASE("the same turns done another way still follow the alg") {
     AlgFollower h = followed({"D3 R U R' D"}, "D D D R U R' D");
     CHECK(h.onAlg());
   }
+  SECTION("a half turn written R2' as two quarter turns either way") {
+    for (const char *done : {"R R U R2", "R' R' U R2", "R2 U R2"}) {
+      INFO(done);
+      AlgFollower f = followed({"R2' U R2"}, done);
+      CHECK_FALSE(f.deviated());
+      CHECK(f.finished());
+    }
+  }
   SECTION("but not halfway through a half turn") {
     AlgFollower f = followed({"R2 U R2"}, "R");
     CHECK_FALSE(f.deviated());

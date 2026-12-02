@@ -287,6 +287,39 @@ TEST_CASE("a pasted alg goes to the named case it solves when names repeat") {
   CHECK(plan.results[0].caseId == "t");
 }
 
+TEST_CASE("pasted algs that differ only in spelling are duplicates") {
+  AlgSet set;
+  set.id = "spelled";
+  CaseGroup g{"Group", std::nullopt, {}};
+  g.cases.push_back(
+      {"half", "Half", stateSolvedBy(parseAlgOrEmpty("R U2 R'")), {"R U2 R'"}});
+  g.cases.push_back(
+      {"three", "Three", stateSolvedBy(parseAlgOrEmpty("R' U R")), {"R' U R"}});
+  g.cases.push_back(
+      {"halves", "Halves", stateSolvedBy(parseAlgOrEmpty("R2 U R2")), {}});
+  set.groups.push_back(g);
+  auto plan =
+      planPaste(set, readPaste("R U2' R'\nR3 U R3'\n"), NewCases::Skip, 0);
+  REQUIRE(plan.results.size() == 2);
+  CHECK(plan.results[0].outcome == PasteOutcome::Duplicate);
+  CHECK(plan.results[0].caseId == "half");
+  CHECK(plan.results[1].outcome == PasteOutcome::Duplicate);
+  CHECK(plan.results[1].caseId == "three");
+  CHECK(plan.report.duplicates == 2);
+  CHECK(plan.set.findCase("half")->algs == std::vector<std::string>{"R U2 R'"});
+
+  // The case is found by the turns' effect, whatever their spelling.
+  auto plain = matchCase(set, parseAlgOrEmpty("R2 U R2"));
+  auto spelled = matchCase(set, parseAlgOrEmpty("R2' U R2"));
+  REQUIRE(plain);
+  REQUIRE(spelled);
+  CHECK(set.groups[plain->group].cases[plain->index].id == "halves");
+  CHECK(set.groups[spelled->group].cases[spelled->index].id == "halves");
+  auto half = matchCase(set, parseAlgOrEmpty("R U2' R'"));
+  REQUIRE(half);
+  CHECK(set.groups[half->group].cases[half->index].id == "half");
+}
+
 TEST_CASE("pasted spreadsheet rows are name, then algs") {
   auto items = readPaste("Sune\tR U R' U R U2 R'\ty2 L U L' U L U2 L'\n"
                          "\"T\"\t\"R U R' U' R' F R F'\"\n"

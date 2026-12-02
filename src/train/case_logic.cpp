@@ -606,6 +606,21 @@ CaseAnalysis analyzeCase(const AlgSet &set, const CaseGroup &group,
   return a;
 }
 
+bool hasAlg(const std::vector<std::string> &algs, std::string_view alg) {
+  ParseResult parsed = parseAlg(alg);
+  bool readable = parsed && !parsed.alg.empty();
+  return std::any_of(algs.begin(), algs.end(), [&](const std::string &a) {
+    if (a == alg) {
+      return true;
+    }
+    if (!readable) {
+      return false;
+    }
+    ParseResult other = parseAlg(a);
+    return other && !other.alg.empty() && sameTurns(other.alg, parsed.alg);
+  });
+}
+
 namespace {
 
 // The cases of `set` that `alg` solves, in set order, at most `max`.
@@ -796,7 +811,7 @@ PastePlan planPaste(const AlgSet &set, const std::vector<PasteItem> &items,
   int newCaseNumber = work.caseCount() + 1;
   auto file = [&](AlgCase &c, const std::string &alg, PasteResult &r) {
     r.caseId = c.id;
-    if (std::find(c.algs.begin(), c.algs.end(), alg) != c.algs.end()) {
+    if (hasAlg(c.algs, alg)) {
       r.outcome = PasteOutcome::Duplicate;
       r.reason = "already in " + c.name;
       ++report.duplicates;

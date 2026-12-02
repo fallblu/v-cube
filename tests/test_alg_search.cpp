@@ -72,6 +72,7 @@ TEST_CASE("move sets read and write their text form", "[movesets]") {
   CHECK(s->contains(parseAlgOrEmpty("y R U R'")));
   CHECK_FALSE(s->contains(parseAlgOrEmpty("y R U R'"), false));
   CHECK(s->contains(parseAlgOrEmpty("R3 U")));
+  CHECK(MoveSet::parse("R, U")->contains(parseAlgOrEmpty("R3 U2'")));
 
   CHECK(builtinMoveSets().front().name == "<U, R>");
   CHECK(builtinMoveSets().back().set == MoveSet::allFaces());

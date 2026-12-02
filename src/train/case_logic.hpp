@@ -152,6 +152,10 @@ CaseAnalysis analyzeCase(const AlgSet &set, const CaseGroup &group,
 AlgCheck checkCaseAlg(const AlgSet &set, const CaseGroup &group,
                       const AlgCase &c, std::string_view alg);
 
+// Whether `algs` already holds `alg`: the same turns by effect (R U2' R' is
+// R U2 R', R3 is R'), or, for text that can't be read, the same text.
+bool hasAlg(const std::vector<std::string> &algs, std::string_view alg);
+
 struct CaseRef {
   std::size_t group = 0;
   std::size_t index = 0;

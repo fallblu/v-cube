@@ -76,7 +76,9 @@ TEST_CASE("lab case keys and alg keys", "[alglab]") {
   CHECK_FALSE(LabCaseKey::parse("set:pll"));
   CHECK_FALSE(LabCaseKey::parse("nope"));
   CHECK(labAlgKey(" (R U  R' U')  ") == "R U R' U'");
-  CHECK(labAlgKey("R3 U") == "R' U");
+  CHECK(labAlgKey("R3 U") == "R3 U");
+  CHECK(labAlgKey("R3  U2'") == "R3 U2'");
+  CHECK(labAlgKey("R U R' U' R3").ends_with("R3"));
   CHECK(labAlgKey("R U )") == "R U )");
 
   LabCase c{"1", "Sune", "R U2 R' U' R U' R'", "LL:p", true, true};

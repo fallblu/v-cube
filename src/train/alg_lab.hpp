@@ -53,9 +53,10 @@ struct LabCaseKey {
   friend auto operator<=>(const LabCaseKey &, const LabCaseKey &) = default;
 };
 
-// An alg as Alg Lab files it: its moves written out plainly
-// (toString(parseAlg)), so that spacing, brackets or an R3 written for R'
-// don't make another alg; text that can't be read is kept as it is typed.
+// An alg as Alg Lab files it: its moves written out (toString(parseAlg)),
+// so that spacing or brackets don't make another alg, while each move keeps
+// its spelling (R3 and R' are separate algs, as they are turned
+// differently); text that can't be read is kept as it is typed.
 std::string labAlgKey(std::string_view alg);
 
 // Where a candidate came from.

@@ -335,8 +335,7 @@ void LibraryPage::newCaseFromAlg() {
   }
   if (auto ref = matchCase(*s, parsed.alg)) {
     AlgCase &existing = s->groups[ref->group].cases[ref->index];
-    if (std::find(existing.algs.begin(), existing.algs.end(), alg) !=
-        existing.algs.end()) {
+    if (hasAlg(existing.algs, alg)) {
       informPlain(
           this, tr("New case"),
           tr("The case \"%1\" already has that alg.").arg(qs(existing.name)));
