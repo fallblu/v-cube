@@ -153,7 +153,8 @@ const std::vector<MoveSetPreset> &builtinMoveSets() {
     std::vector<MoveSetPreset> out;
     for (const char *text :
          {"U R", "U R F", "U R D", "U R L", "U R F D", "U R D F2", "U R r",
-          "U R M", "U R F r", "U R L F B", "U R F D L B"}) {
+          "U R M", "U R F r", "U R L F B", "U R r M", "U R F S", "U R r M S",
+          "U R F D L B"}) {
       MoveSet s = *MoveSet::parse(text);
       out.push_back({s.display(), s});
     }

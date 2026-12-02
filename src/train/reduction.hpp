@@ -64,11 +64,20 @@ CubieCube setUpCase(const CubieCube &state, const PieceMask &free, Mirror world,
 
 // An alg of a case as it is done from a cube showing the case: with the
 // U turns it needs there written in, and mirrored for a mirrored view.
+// It reads `auf`, then `prefix`, then `text`: `prefix` + `text` is the alg
+// as typed (with any AUF after it in `text`), and `auf` is a note of its
+// own before them, never part of the typed text.
 struct ViewAlg {
-  std::string text;
+  std::string auf;    // the U turn to do first, e.g. "(U2) ", or empty
+  std::string prefix; // the leading typed text the cube already did (shown
+                      // greyed): the case was set up as the alg starts
+  std::string text;   // the rest as typed, e.g. "R U R' (U)"
   // The case the cube shows after the alg (a reduction step), or empty for
   // an alg that finishes the step.
   std::string reducesTo;
+
+  // What is done from the cube on screen: the AUF and the rest.
+  std::string moves() const { return auf + text; }
 };
 // The passing algs of the case, main alg first. `analysis` is the case's
 // (see analyzeCase).

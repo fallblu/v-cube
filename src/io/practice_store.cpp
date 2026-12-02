@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <string_view>
 
 namespace vcube {
 
@@ -121,6 +122,34 @@ PracticeData practiceFromJson(const QJsonObject &o) {
   return data;
 }
 
+void splitF2LByEo(PracticeData &eo, PracticeData &noEo) {
+  constexpr std::string_view kMoved = "/cfop";
+  const auto ends = [](const std::string &key, std::string_view tail) {
+    return std::string_view(key).ends_with(tail);
+  };
+  for (auto it = eo.timed.begin(); it != eo.timed.end();) {
+    if (ends(it->first, "/zz-1") || ends(it->first, "/cfop-1")) {
+      it = eo.timed.erase(it);
+    } else if (ends(it->first, kMoved)) {
+      std::vector<PracticeTry> &into = noEo.timed[it->first];
+      // Tries already there (an interrupted split) aren't added again.
+      for (const PracticeTry &t : it->second) {
+        if (std::ranges::find(into, t) == into.end()) {
+          into.push_back(t);
+        }
+      }
+      std::ranges::stable_sort(into, {}, &PracticeTry::timestamp);
+      if (into.size() > PracticeData::kPerGroup) {
+        into.erase(into.begin(), into.end() - static_cast<std::ptrdiff_t>(
+                                                  PracticeData::kPerGroup));
+      }
+      it = eo.timed.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 QJsonObject removeOldPracticeFile(const QString &path) {
   finishBackgroundWrites(path);
   QFile file(path);
@@ -130,8 +159,7 @@ QJsonObject removeOldPracticeFile(const QString &path) {
   const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
   file.close();
   const QString format = o.value("format").toString();
-  if (format != "v-cube.eocross" && format != "v-cube.f2l" &&
-      format != "v-cube.tsle") {
+  if (format != "v-cube.eocross" && format != "v-cube.f2l") {
     return {};
   }
   // Kept beside the data rather than removed, so that what the mode held
@@ -140,17 +168,6 @@ QJsonObject removeOldPracticeFile(const QString &path) {
   moveToDeleted(path, QFileInfo(path).dir().filePath(kDeletedFolder),
                 QDateTime::currentDateTime());
   return o;
-}
-
-std::map<std::string, std::string> oldOcllNotes(const QJsonObject &oldFile) {
-  std::map<std::string, std::string> notes;
-  const QJsonObject ocll = oldFile.value("ocll").toObject();
-  for (auto it = ocll.begin(); it != ocll.end(); ++it) {
-    if (!it.value().toString().isEmpty()) {
-      notes["ocll/" + ss(it.key())] = ss(it.value().toString());
-    }
-  }
-  return notes;
 }
 
 } // namespace vcube

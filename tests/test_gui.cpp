@@ -2,6 +2,7 @@
 // keys go in as QTest events and what was saved is read back from the data
 // folder. The settings and data folders are temporary ones, set before the
 // QApplication exists, so the user's own data is never read or written.
+#include "app/alg_html.hpp"
 #include "app/alglab_dialogs.hpp"
 #include "app/alglab_page.hpp"
 #include "app/app_settings.hpp"
@@ -37,7 +38,6 @@
 #include "app/timer_page.hpp"
 #include "app/today_page.hpp"
 #include "app/train_keys.hpp"
-#include "app/tsle_page.hpp"
 #include "app/ui_state.hpp"
 #include "app/ui_text.hpp"
 #include "app/untimed_page.hpp"
@@ -45,6 +45,7 @@
 #include "cube/solver.hpp"
 #include "io/alglab_store.hpp"
 #include "io/algset_json.hpp"
+#include "io/app_data.hpp"
 #include "io/data_file.hpp"
 #include "io/library.hpp"
 #include "io/move_counts.hpp"
@@ -281,6 +282,29 @@ QTableWidget *candidateTable(const QWidget *lab) {
   });
 }
 
+// Removes the candidates `algs` from Alg Lab's table (the set's algs stay).
+void removeCandidates(const QWidget *lab,
+                      const std::vector<std::string> &algs) {
+  QTableWidget *candidates = candidateTable(lab);
+  auto *remove = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Remove"; });
+  if (!candidates || !remove) {
+    return;
+  }
+  candidates->clearSelection();
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    for (const std::string &alg : algs) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        candidates->selectionModel()->select(candidates->model()->index(r, 0),
+                                             QItemSelectionModel::Select |
+                                                 QItemSelectionModel::Rows);
+      }
+    }
+  }
+  remove->click();
+}
+
 // Closes every modal dialog or message box that comes up while it lives,
 // keeping what each said, so that none can block the test.
 class ModalWatcher : public QObject {
@@ -364,7 +388,7 @@ class GuiTest : public QObject {
         quarter.amount = 1;
         times = 2;
       }
-      quarter.quarters = 0;
+      quarter.written = 0;
       const KeyBinding *binding = nullptr;
       for (const KeyBinding &b : settings_.keymap.bindings) {
         if (b.move == quarter) {
@@ -419,6 +443,7 @@ private slots:
   void initTestCase();
   void oddSettingsAreSetRight();
   void modesSwitch();
+  void modesAfterTsleRemoval();
   void layoutFitsHalfAScreen();
   void sidePanelHidesInANarrowWindow();
   void keyChipsAreClickable();
@@ -430,17 +455,30 @@ private slots:
   void quizAsksAmongLookAlikes();
   void drillArmsAndStopsItself();
   void libraryAddsAnAlgAndUndoes();
+  void libraryPictureFollowsSelection();
   void pastedAlgGoesToTheNamesakeChosen();
   void aPasteOfTooManyAlgsIsTurnedDown();
   void algLabTimesEachAlg();
+  void algLabPictureFollowsSelection();
+  void algLabSetKeepsOneOfEachEffect();
+  void respellForHandsOnlyProposes();
+  void librarySpellingOnlyDuplicateCanReplace();
   void fingertrickGuidance();
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
   void f2lLearnAndTimed();
-  void tsleLearnAndTimed();
+  void f2lEoToggleSwitchesStore();
+  void f2lEoFromOldSetting();
+  void f2lTimedListShowsBothStores();
+  void algLabMoveSetFromOldSetting();
+  void algLabEditedProfilesNoteWhenShown();
+  void todayShowsEachF2LStore();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
+  void eoCrossPhysicalUntimed();
+  void f2lPhysicalUntimed();
   void practiceResultsAreWorded();
+  void doneMovesAreShownAsTurned();
   void practiceKeysFollowThePhase();
   void themeColoursAreReadable();
   void pagesTakeTheKeyboard();
@@ -472,6 +510,7 @@ private slots:
   void timerSaysItsResult();
   void bareAltReachesTheMenuBar();
   void keymapIsSavedAndReadBack();
+  void sliceKeysAreDefaultAndAddedToSavedKeymaps();
   void srsStepsAreWrittenAndRead();
   void caseFilterHidesWhatDoesntMatch();
   void optimalCountsUseTheChosenHolds();
@@ -481,6 +520,7 @@ private slots:
   void keptScramblesAddTheirRows();
   void algLabFilterKeepsTheCaseShown();
   void algLabSearchAddsRowsAsItFindsThem();
+  void algLabStopKeepsAlgsWaitingToBeRespelled();
   void algLabLengthLimitAppliesDuringASearch();
   void untimedSpaceHoldRunsOnThePageClock();
   void timedDriverLeavesAndLosesTheKeyboard();
@@ -550,6 +590,7 @@ void GuiTest::initTestCase() {
     q.setValue("srs/easyDays", "nan");
     q.setValue("alglab/statsWindow", 99);
     q.setValue("alglab/lengthMode", -3);
+    q.setValue("f2l/leave", QStringList{"FR", "FL"}); // before the EO flag
   }
 
   TwoPhaseSolver::warmUp(); // so that scrambles come quickly
@@ -586,6 +627,8 @@ void GuiTest::oddSettingsAreSetRight() {
     }
   }
   QCOMPARE(boxes, 2);
+  // A setting nothing reads any more is gone.
+  QVERIFY(!QSettings().contains("f2l/leave"));
 }
 
 void GuiTest::modesSwitch() {
@@ -593,7 +636,7 @@ void GuiTest::modesSwitch() {
       page<LearnPage>(),   page<DrillPage>(),   page<LibraryPage>(),
       page<TimerPage>(),   page<UntimedPage>(), page<MoveCountPage>(),
       page<EoCrossPage>(), page<AlgLabPage>(),  page<F2LPage>(),
-      page<TslePage>(),    page<TodayPage>()};
+      page<TodayPage>()};
   for (AppMode::Id m : AppMode::sidebarOrder()) {
     QVERIFY2(switchTo(m, pages[static_cast<std::size_t>(m)]),
              qPrintable(AppMode::label(m)));
@@ -602,19 +645,36 @@ void GuiTest::modesSwitch() {
   // And back to the first, from the last.
   QVERIFY(switchTo(AppMode::Learn, pages[AppMode::Learn]));
 
-  // Practice is EO Cross, F2L, TSLE, at the end of the sidebar.
+  // Practice is EO Cross, F2L, at the end of the sidebar.
   const auto &order = AppMode::sidebarOrder();
-  QCOMPARE(order[order.size() - 3], AppMode::EoCross);
-  QCOMPARE(order[order.size() - 2], AppMode::F2L);
-  QCOMPARE(order[order.size() - 1], AppMode::Tsle);
+  QCOMPARE(order[order.size() - 2], AppMode::EoCross);
+  QCOMPARE(order[order.size() - 1], AppMode::F2L);
   QCOMPARE(AppMode::sidebarHeader(AppMode::EoCross), QString("PRACTICE"));
   QCOMPARE(AppMode::shortcut(AppMode::EoCross),
            QKeySequence(Qt::CTRL | Qt::Key_8));
-  QCOMPARE(AppMode::shortcut(AppMode::Tsle),
-           QKeySequence(Qt::CTRL | Qt::Key_Minus));
   // A window last left in the old Inspection mode opens in EO Cross.
   QCOMPARE(AppMode::fromSettingsId("inspection"),
            std::optional<AppMode::Id>(AppMode::EoCross));
+}
+
+void GuiTest::modesAfterTsleRemoval() {
+  QCOMPARE(AppMode::Count, 10);
+  for (AppMode::Id m : AppMode::all()) {
+    QVERIFY(AppMode::label(m) != QString("TSLE"));
+    QVERIFY(AppMode::settingsId(m) != QString("tsle"));
+  }
+  // Ctrl+9 is the last mode of the sidebar.
+  const AppMode::Id last = AppMode::sidebarOrder().back();
+  QCOMPARE(AppMode::shortcut(last), QKeySequence(Qt::CTRL | Qt::Key_9));
+  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::Learn));
+  QTRY_VERIFY(shownPage(*window_) == page<LearnPage>());
+  QTest::keySequence(window_.get(), QKeySequence(Qt::CTRL | Qt::Key_9));
+  QTRY_VERIFY(shownPage(*window_) == page<F2LPage>());
+  // Ctrl+- selects nothing.
+  ModePage *before = shownPage(*window_);
+  QTest::keySequence(window_.get(), QKeySequence(Qt::CTRL | Qt::Key_Minus));
+  QTest::qWait(20);
+  QVERIFY(shownPage(*window_) == before);
 }
 
 void GuiTest::layoutFitsHalfAScreen() {
@@ -1043,11 +1103,8 @@ void GuiTest::algMenuAfterAnEditOnItsWay() {
 
 void GuiTest::f2lLearnAndTimed() {
   OPEN_PAGE(f2l, F2LPage, F2L);
-  // ZZ F2L - 1 leaving FR or FL, as a new install has it.
+  // ZZ F2L, as a new install has it.
   QVERIFY(f2l->config().eo);
-  QVERIFY(f2l->config().lastSlot);
-  QVERIFY(f2l->config().leaves(Slot::FR) && f2l->config().leaves(Slot::FL));
-  QVERIFY(!f2l->config().leaves(Slot::BL));
   auto shownCube = [f2l] {
     CubeView *view = f2l->findChild<CubeView *>();
     view->finishAnimations();
@@ -1262,7 +1319,7 @@ void GuiTest::f2lLearnAndTimed() {
   QVERIFY(f2l->verdictHtml().contains("Your solution"));
   QVERIFY(isQueued(card(wanted)));
 
-  // Untimed: the whole F2L, every slot open, done with a front slot left;
+  // Untimed: the whole F2L, every slot open;
   // a line on each pair as it goes in.
   AnalysisOptions options;
   options.config = f2l->config();
@@ -1284,14 +1341,7 @@ void GuiTest::f2lLearnAndTimed() {
       }
       state.apply(alg);
     }
-    // A front slot is left, unless an alg happened to solve a second slot
-    // with its own and took the last one too.
-    for (Slot left : unsolvedSlots(state)) {
-      if (!f2l->config().leaves(left)) {
-        return false;
-      }
-    }
-    return unsolvedSlots(state).size() <= 1;
+    return unsolvedSlots(state).empty();
   };
   f2l->selectTab(Tab::Untimed);
   QCOMPARE(f2l->phase(), Phase::Solving);
@@ -1345,7 +1395,7 @@ void GuiTest::f2lLearnAndTimed() {
   QTest::keyClick(window_.get(), Qt::Key_Tab);
   VERIFY_CONTAINS(f2l->detailHtml(), "Where the time went");
   QTest::keyClick(window_.get(), Qt::Key_Tab);
-  const std::string timedGroup = timedKey(CubeKind::Virtual, "zz-1");
+  const std::string timedGroup = timedKey(CubeKind::Virtual, "zz");
   QCOMPARE(f2l->data().timed.at(timedGroup).size(), std::size_t{1});
   QVERIFY(f2l->data().timed.at(timedGroup).back().ms > 0);
   QVERIFY(f2l->data().timed.at(timedGroup).back().moves > 0);
@@ -1381,7 +1431,7 @@ void GuiTest::f2lLearnAndTimed() {
   QTest::keyClick(window_.get(), Qt::Key_A);
   QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Revealed);
   QVERIFY(!f2l->ticking());
-  const std::string physicalGroup = timedKey(CubeKind::Physical, "zz-1");
+  const std::string physicalGroup = timedKey(CubeKind::Physical, "zz");
   QCOMPARE(f2l->data().timed.at(physicalGroup).size(), std::size_t{1});
   QCOMPARE(f2l->data().timed.at(physicalGroup).back().moves, 0);
   QVERIFY(!f2l->cubeHidden()); // back, to play the best way on
@@ -1390,13 +1440,13 @@ void GuiTest::f2lLearnAndTimed() {
   // CFOP has the cases with flipped edges too, each front and back.
   f2l->selectTab(Tab::Learn);
   F2LConfig cfop = f2l->config();
-  applyMethod(cfop, F2LMethod::CFOP);
+  cfop.eo = false;
   f2l->setConfig(cfop);
   auto *tree = f2l->findChild<QTreeWidget *>("practiceList");
   QVERIFY(tree);
   QCOMPARE(caseRows(tree), 334);
-  // A solution chosen with CFOP that breaks EO isn't one with ZZ: the case
-  // is chosen for again there, and the CFOP one kept for CFOP.
+  // A solution chosen without EO that breaks it isn't one with EO: the
+  // case is chosen for again there (each keeps its own choices).
   {
     auto quarterFB = [](const Alg &alg) {
       return std::any_of(alg.begin(), alg.end(), [](Move m) {
@@ -1436,7 +1486,7 @@ void GuiTest::f2lLearnAndTimed() {
     QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
 
     F2LConfig zz = cfop;
-    applyMethod(zz, F2LMethod::ZZMinus1);
+    zz.eo = true;
     f2l->setConfig(zz);
     f2l->practiseCard(cfopKey);
     QCOMPARE(f2l->phase(), Phase::Choose);
@@ -1449,15 +1499,16 @@ void GuiTest::f2lLearnAndTimed() {
     }
     QTest::keyClick(window_.get(), Qt::Key_1);
     KEY_TO(f2l, Solving, Qt::Key_Return);
-    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{2});
+    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{1});
     QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
 
     f2l->setConfig(cfop);
     f2l->practiseCard(cfopKey);
     QCOMPARE(f2l->phase(), Phase::Solving);
-    QCOMPARE(f2l->usableSolutions().size(), std::size_t{2});
+    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{1});
+    QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
   }
-  applyMethod(cfop, F2LMethod::ZZMinus1);
+  cfop.eo = true;
   f2l->setConfig(cfop);
 
   // What was recorded is in the file.
@@ -1467,144 +1518,384 @@ void GuiTest::f2lLearnAndTimed() {
   QVERIFY(saved.data == f2l->data());
 }
 
-void GuiTest::tsleLearnAndTimed() {
-  OPEN_PAGE(tsle, TslePage, Tsle);
-  QVERIFY(tsle->lastSlots()[0] && tsle->lastSlots()[1]);
-  auto options = [tsle] {
-    return tsle->solver(tsle->slot()).options(tsle->startState());
-  };
-  // Types the first trigger that isn't good.
-  auto typeNotGood = [&] {
-    for (const TsleOption &o : options()) {
-      if (!o.good) {
-        typeMoves(o.alg);
-        break;
-      }
+void GuiTest::f2lEoToggleSwitchesStore() {
+  OPEN_PAGE(f2l, F2LPage, F2L);
+  QCheckBox *box = nullptr;
+  for (QCheckBox *c : f2l->findChildren<QCheckBox *>()) {
+    if (c->text() == "EO") {
+      box = c;
     }
-  };
+  }
+  QVERIFY(box);
+  QVERIFY(box->isChecked());
+  QVERIFY(f2l->config().eo);
 
-  // Learn: the cases come in fewest steps first; a new one is shown, and
-  // done with a good trigger.
-  QCOMPARE(tsle->tab(), Tab::Learn);
-  QCOMPARE(tsle->phase(), Phase::Demo);
-  const std::vector<std::string> pool = tsleCardPool();
-  QCOMPARE(tsle->currentCard(), pool.front());
-  QCOMPARE(tsleKey(tsleCase(tsle->startState())), pool.front());
-  QVERIFY(tsle->shownDemo() == options().front().alg);
-  // A trigger that isn't good doesn't do.
-  typeNotGood();
-  QCOMPARE(tsle->phase(), Phase::Demo);
-  QTest::keyClick(window_.get(), Qt::Key_Escape);
-  QVERIFY(tsle->cube() == tsle->startCube());
-  typeMoves(options().front().alg);
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->data().cards.at(pool.front()).card.introduced != 0);
-  for (int i = 0; i < 2; ++i) {
-    KEY_TO(tsle, Demo, Qt::Key_Space);
+  // A whole timed F2L, solved with the page's own moves; the attempt lands
+  // in the store of the check box's state, under that state's group.
+  auto timedSolve = [&] {
+    AnalysisOptions options;
+    options.config = f2l->config();
+    options.profile = builtinErgoProfiles().front();
+    f2l->selectTab(Tab::Timed);
+    QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Waiting);
     QTest::keyClick(window_.get(), Qt::Key_Space);
-  }
-  KEY_TO(tsle, Idle, Qt::Key_Space);
-
-  // The best trigger from the AUF at hand is Good...
-  KEY_TO(tsle, Solving, Qt::Key_Space);
-  QVERIFY(tsle->graded());
-  std::string key = tsle->currentCard();
-  QCOMPARE(tsleKey(tsleCase(tsle->startState())), key);
-  typeMoves(options().front().alg);
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->grade() == Grade::Good);
-  VERIFY_CONTAINS(tsle->verdictHtml(), "best trigger");
-  QVERIFY(tsle->bestSolution() == options().front().alg);
-  QTest::keyClick(window_.get(), Qt::Key_Tab);
-  QVERIFY(tsle->detailHtml().contains("Every good trigger"));
-  // ...and one that leaves no fewer steps is Again.
-  QTest::keyClick(window_.get(), Qt::Key_Space);
-  if (tsle->phase() == Phase::Idle) {
-    QTest::keyClick(window_.get(), Qt::Key_Space);
-  }
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  key = tsle->currentCard();
-  const CaseProgress before = tsle->data().cards.at(key);
-  typeNotGood();
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->grade() == Grade::Again);
-  QVERIFY(tsle->verdictHtml().contains("Not a good trigger"));
-  QVERIFY(tsle->data().cards.at(key).attempts.back().failed);
-  // Ctrl+Z takes the grade back, as in Learn mode, and the case comes up
-  // again to be done over.
-  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
-  QVERIFY(tsle->data().cards.at(key) == before);
-  QCOMPARE(tsle->currentCard(), key);
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  QVERIFY(tsle->graded());
-  typeNotGood();
-  QVERIFY(tsle->grade() == Grade::Again);
-
-  // Untimed: the whole step, a line on each trigger; the best way to the
-  // end is as short as it, typed a step at a time.
-  auto solveWhole = [&] {
-    QVERIFY(!tsle->startState().done());
-    bool first = true;
-    for (const Alg &step :
-         tsle->solver(tsle->slot()).bestPath(tsle->startState())) {
-      typeMoves(step);
-      if (first) {
-        QTest::qWait(20);
-        first = false;
-      }
+    CubieCube state = f2l->startState();
+    for (int algs = 0; !f2lDone(state, options.config); ++algs) {
+      QVERIFY(algs < 4);
+      std::vector<PairRank> ranks = rankPairs(state, options);
+      QVERIFY(!ranks.empty());
+      const Alg &alg = ranks.front().pair.best()->alg;
+      typeMoves(alg);
+      state.apply(alg);
     }
+    QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Revealed);
   };
-  tsle->selectTab(Tab::Untimed);
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  QVERIFY(tsle->currentCard().empty());
-  {
-    const std::vector<Alg> path =
-        tsle->solver(tsle->slot()).bestPath(tsle->startState());
-    if (path.size() > 1) {
-      typeMoves(path.front());
-      QCOMPARE(tsle->progressLines().size(), qsizetype{1});
-      QVERIFY2(tsle->progressLines().front().contains("trigger") ||
-                   tsle->progressLines().front().contains("OCLL"),
-               qPrintable(tsle->progressLines().front()));
-      QTest::keyClick(window_.get(), Qt::Key_Escape);
-      QVERIFY(tsle->progressLines().isEmpty());
-    }
-  }
-  solveWhole();
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->currentState() && tsle->currentState()->done());
-  QCOMPARE(tsle->data().learn.at("whole").size(), std::size_t{1});
-  QCOMPARE(tsle->data().learn.at("whole").back().extra, 0.0);
-  VERIFY_CONTAINS(tsle->verdictHtml(), "as short as the best way");
+  // What each store holds, as written to its file.
+  auto onDisk = [this](const char *file) {
+    finishBackgroundWrites();
+    PracticeStore store(QDir(dataDir_).filePath(file));
+    store.load();
+    return store.data;
+  };
+  auto timedCount = [&](const char *file, const std::string &group) {
+    const PracticeData d = onDisk(file);
+    return d.timed.contains(group) ? d.timed.at(group).size() : 0;
+  };
+  const std::string eoGroup = timedKey(CubeKind::Virtual, "zz");
+  const std::string noEoGroup = timedKey(CubeKind::Virtual, "cfop");
+  const std::size_t eoBefore = timedCount("f2l.json", eoGroup);
+  const std::size_t noEoBefore = timedCount("f2l-noeo.json", noEoGroup);
 
-  // Timed: the whole step, kept by the case it started from; its splits
-  // behind Tab.
-  tsle->selectTab(Tab::Timed);
-  QCOMPARE(tsle->timedPhase(), DrillFlow::Phase::Waiting);
-  const std::string group =
-      timedKey(CubeKind::Virtual, tsleKey(tsleCase(tsle->startState())));
-  QTest::keyClick(window_.get(), Qt::Key_Space);
-  solveWhole();
-  QCOMPARE(tsle->timedPhase(), DrillFlow::Phase::Revealed);
-  QCOMPARE(tsle->data().timed.at(group).size(), std::size_t{1});
-  QVERIFY(!tsle->data().timed.at(group).back().dnf);
-  QCOMPARE(tsle->data().timed.at(group).back().extra, 0.0);
+  box->click();
+  QVERIFY(!box->isChecked());
+  QVERIFY(!f2l->config().eo);
+  timedSolve();
+  QCOMPARE(timedCount("f2l-noeo.json", noEoGroup), noEoBefore + 1);
+  QCOMPARE(timedCount("f2l.json", noEoGroup), std::size_t{0});
+  QCOMPARE(timedCount("f2l.json", eoGroup), eoBefore);
+  QVERIFY(f2l->data() == onDisk("f2l-noeo.json"));
+
   QTest::qWait(DrillFlow::kGuardMs + 50);
-  QTest::keyClick(window_.get(), Qt::Key_Tab);
-  VERIFY_CONTAINS(tsle->detailHtml(), "Where the time went");
-
-  // The lists: 97 cards in Learn, the 104 starting cases in Timed.
-  auto *tree = tsle->findChild<QTreeWidget *>("practiceList");
+  box->click();
+  QVERIFY(box->isChecked());
+  QVERIFY(f2l->config().eo);
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
+  timedSolve();
+  QCOMPARE(timedCount("f2l.json", eoGroup), eoBefore + 1);
+  QCOMPARE(timedCount("f2l-noeo.json", noEoGroup), noEoBefore + 1);
+  QCOMPARE(timedCount("f2l-noeo.json", eoGroup), std::size_t{0});
+  // Learn's cards come from the store selected.
+  f2l->selectTab(Tab::Learn);
+  auto *tree = f2l->findChild<QTreeWidget *>("practiceList");
   QVERIFY(tree);
-  QCOMPARE(caseRows(tree), 104);
-  QCOMPARE(tree->columnCount(), 5); // with TPS
-  tsle->selectTab(Tab::Learn);
-  QCOMPARE(caseRows(tree), 97);
+  QCOMPARE(static_cast<std::size_t>(caseRows(tree)),
+           pairCardPool(Edges::Oriented).size());
+  box->click();
+  QCOMPARE(static_cast<std::size_t>(caseRows(tree)),
+           pairCardPool(Edges::Any).size());
+  QVERIFY(f2l->data() == onDisk("f2l-noeo.json"));
+  box->click();
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
 
-  finishBackgroundWrites();
-  PracticeStore saved(QDir(dataDir_).filePath("tsle.json"));
-  QVERIFY(saved.load());
-  QVERIFY(saved.data == tsle->data());
+  // Undo is of the store the grade went to: after a toggle there is
+  // nothing to take back, and neither store changes.
+  if (f2l->phase() == Phase::Idle) {
+    QTest::keyClick(window_.get(), Qt::Key_Space);
+  }
+  QCOMPARE(f2l->phase(), Phase::Solving);
+  QVERIFY(f2l->graded());
+  const std::string graded = f2l->currentCard();
+  {
+    const std::vector<Alg> chosen = f2l->chosenSolutions(graded);
+    QVERIFY(!chosen.empty());
+    const std::optional<Alg> here = chosenFor(f2l->startState(), *f2l->target(),
+                                              chosen.front(), f2l->config());
+    QVERIFY(here);
+    typeMoves(*here);
+  }
+  QCOMPARE(f2l->phase(), Phase::Done);
+  QVERIFY(f2l->grade() == Grade::Good);
+  const PracticeData eoAfterGrade = f2l->data();
+  box->click();
+  const PracticeData noEoBeforeUndo = f2l->data();
+  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
+  QVERIFY(f2l->data() == noEoBeforeUndo);
+  QVERIFY(!f2l->data().cards.contains(graded) ||
+          f2l->data().cards.at(graded).attempts.empty());
+  box->click();
+  QVERIFY(f2l->data() == eoAfterGrade);
+  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
+  QVERIFY(f2l->data() == eoAfterGrade); // gone with the toggle
+  // The choice is kept for the next start, in place of the old one.
+  QSettings q;
+  QVERIFY(q.value("f2l/eo").toBool());
+  QVERIFY(!q.contains("f2l/method"));
+}
+
+void GuiTest::f2lEoFromOldSetting() {
+  const std::vector<std::pair<QVariant, bool>> cases = {
+      {"zz-1", true},    {"zz", true},       {"cfop", false},
+      {"cfop-1", false}, {QVariant(), true}, {"garbage", true}};
+  for (const auto &[method, eo] : cases) {
+    QSettings q;
+    q.remove("f2l/eo");
+    q.remove("f2l/method");
+    if (method.isValid()) {
+      q.setValue("f2l/method", method);
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppData data(dir.path());
+    F2LPage fresh(settings_, data.library, data.lab, data.f2l, data.f2lNoEo);
+    QCOMPARE(fresh.config().eo, eo);
+    QCheckBox *box = nullptr;
+    for (QCheckBox *c : fresh.findChildren<QCheckBox *>()) {
+      if (c->text() == "EO") {
+        box = c;
+      }
+    }
+    QVERIFY2(box, qPrintable(method.toString()));
+    QCOMPARE(box->isChecked(), eo);
+    QCOMPARE(&fresh.data() == &data.f2l.data, eo);
+  }
+  QSettings q;
+  q.remove("f2l/eo");
+  q.remove("f2l/method");
+}
+
+// The Timed list's rows for EO and without are each read from their own
+// store, so the setting not in use still shows its history.
+void GuiTest::f2lTimedListShowsBothStores() {
+  const QVariant tab = QSettings().value("f2l/tab");
+  QSettings().setValue("f2l/eo", true);
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  AppData data(dir.path());
+  data.load();
+  data.f2lNoEo.data.addTimed(timedKey(CubeKind::Virtual, "cfop"),
+                             {.timestamp = 7, .ms = 9000});
+  data.f2lNoEo.data.addTimed(timedKey(CubeKind::Virtual, "cfop"),
+                             {.timestamp = 8, .ms = 11000});
+  data.f2l.data.addTimed(timedKey(CubeKind::Virtual, "zz"),
+                         {.timestamp = 9, .ms = 8000});
+  F2LPage fresh(settings_, data.library, data.lab, data.f2l, data.f2lNoEo);
+  QVERIFY(fresh.config().eo);
+  fresh.selectTab(Tab::Timed);
+  auto *tree = fresh.findChild<QTreeWidget *>("practiceList");
+  QVERIFY(tree);
+  auto rowNamed = [&](const QString &name) -> QTreeWidgetItem * {
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      if (tree->topLevelItem(i)->text(0) == name) {
+        return tree->topLevelItem(i);
+      }
+    }
+    return nullptr;
+  };
+  QTreeWidgetItem *zz = rowNamed("ZZ F2L");
+  QTreeWidgetItem *cfop = rowNamed("CFOP F2L");
+  QVERIFY(zz && cfop);
+  QCOMPARE(zz->text(1), QString("1"));
+  QCOMPARE(cfop->text(1), QString("2"));
+  // Double-clicking the other setting's row switches to it.
+  emit tree->itemDoubleClicked(cfop, 0);
+  QVERIFY(!fresh.config().eo);
+  QCOMPARE(&fresh.data(), &data.f2lNoEo.data);
+  zz = rowNamed("ZZ F2L");
+  cfop = rowNamed("CFOP F2L");
+  QVERIFY(zz && cfop);
+  QCOMPARE(zz->text(1), QString("1"));
+  QCOMPARE(cfop->text(1), QString("2"));
+  QSettings().setValue("f2l/eo", true);
+  if (tab.isValid()) {
+    QSettings().setValue("f2l/tab", tab);
+  } else {
+    QSettings().remove("f2l/tab");
+  }
+}
+
+// The generator's old default, <U, R, F>, becomes <U, R, r, M> once; any
+// other saved move set, or <U, R, F> chosen after that, is kept.
+void GuiTest::algLabMoveSetFromOldSetting() {
+  struct Case {
+    QVariant saved;
+    bool upgraded;
+    const char *shown;
+  };
+  const std::vector<Case> cases = {{"U, R, F", false, "U, R, r, M"},
+                                   {QVariant(), false, "U, R, r, M"},
+                                   {"U, R, F2", false, "U, R, F2"},
+                                   {"U, R, D", false, "U, R, D"},
+                                   {"U, R, F", true, "U, R, F"}};
+  for (const auto &[saved, upgraded, shown] : cases) {
+    QSettings q;
+    q.remove("alglab/moveSet");
+    q.remove("alglab/moveSetUpgraded");
+    if (saved.isValid()) {
+      q.setValue("alglab/moveSet", saved);
+    }
+    if (upgraded) {
+      q.setValue("alglab/moveSetUpgraded", true);
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppData data(dir.path());
+    AlgLabPage fresh(settings_, data.library, data.lab);
+    bool found = false;
+    for (QComboBox *box : fresh.findChildren<QComboBox *>()) {
+      found = found || box->currentData().toString().mid(2) == QString(shown);
+    }
+    QVERIFY2(found, shown);
+    if (saved.isValid() || upgraded) {
+      QCOMPARE(QSettings().value("alglab/moveSet").toString(), QString(shown));
+    }
+    QVERIFY(QSettings().value("alglab/moveSetUpgraded").toBool());
+  }
+  // Chosen again after the upgrade, <U, R, F> stays.
+  {
+    QTemporaryDir dir;
+    AppData data(dir.path());
+    QSettings().setValue("alglab/moveSet", "U, R, F");
+    AlgLabPage again(settings_, data.library, data.lab);
+    QCOMPARE(QSettings().value("alglab/moveSet").toString(),
+             QString("U, R, F"));
+  }
+  QSettings q;
+  q.remove("alglab/moveSet");
+  q.remove("alglab/moveSetUpgraded");
+}
+
+// An old file had a built-in profile edited, so it was kept: Alg Lab says
+// so once, when it is first shown, not at startup.
+void GuiTest::algLabEditedProfilesNoteWhenShown() {
+  QSettings().remove("alglab/profilesNoteShown");
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  ErgoProfile edited = previousBuiltinErgoProfiles().front();
+  QVERIFY(edited.grips);
+  edited.grips->tricks.front().cost += 0.5;
+  AlgLabData old;
+  old.profiles = {edited};
+  QJsonObject o = algLabToJson(old);
+  o["version"] = 2;
+  {
+    QFile f(QDir(dir.path()).filePath("alglab.json"));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(o).toJson());
+  }
+  AppData data(dir.path());
+  data.load();
+  QVERIFY(data.lab.keptEditedProfiles());
+  QStringList messages;
+  {
+    AlgLabPage fresh(settings_, data.library, data.lab);
+    connect(&fresh, &AlgLabPage::message, this,
+            [&](const QString &m) { messages << m; });
+    QTest::qWait(20);
+    QVERIFY(messages.isEmpty());
+    QVERIFY(!QSettings().value("alglab/profilesNoteShown").toBool());
+    fresh.activate();
+    QTRY_COMPARE(messages.size(), 1);
+    VERIFY_CONTAINS(messages.front(), "Restore the built-in profiles");
+    QVERIFY(QSettings().value("alglab/profilesNoteShown").toBool());
+    fresh.deactivate();
+    fresh.activate();
+    QTest::qWait(20);
+    QCOMPARE(messages.size(), 1);
+  }
+  // Said once: not again by the next start.
+  AlgLabPage again(settings_, data.library, data.lab);
+  connect(&again, &AlgLabPage::message, this,
+          [&](const QString &m) { messages << m; });
+  again.activate();
+  QTest::qWait(20);
+  QCOMPARE(messages.size(), 1);
+  QSettings().remove("alglab/profilesNoteShown");
+}
+
+void GuiTest::todayShowsEachF2LStore() {
+  // A row for each F2L store, counted from that store alone; one with no
+  // card started has none, unless F2L is set to it.
+  QSettings().setValue("f2l/eo", true);
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  AppData data(dir.path());
+  data.load();
+  TodayPage fresh(settings_, data);
+  auto rowNamed = [&](const QString &name) -> QTreeWidgetItem * {
+    for (QTreeWidget *tree : fresh.findChildren<QTreeWidget *>()) {
+      for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+        if (tree->topLevelItem(i)->text(0) == name) {
+          return tree->topLevelItem(i);
+        }
+      }
+    }
+    return nullptr;
+  };
+  auto cell = [](int n) { return n > 0 ? QString::number(n) : QString("-"); };
+  auto check = [&](QTreeWidgetItem *row, const PracticeStore &store,
+                   Edges edges) {
+    const PracticeWaiting w =
+        practiceWaiting(pairCardPool(edges), store.data.cards, unixNow(),
+                        localDayStart(), localDayEnd(), settings_.srs);
+    QCOMPARE(row->text(1), cell(w.due));
+    QCOMPARE(row->text(2), cell(w.newLeft));
+    QCOMPARE(row->text(3), cell(w.total - w.started));
+    QCOMPARE(row->text(4), cell(w.learned));
+  };
+  fresh.activate();
+  QVERIFY(rowNamed("ZZ F2L pairs"));
+  QVERIFY(!rowNamed("CFOP F2L pairs"));
+  QVERIFY(!rowNamed("F2L pairs"));
+  check(rowNamed("ZZ F2L pairs"), data.f2l, Edges::Oriented);
+
+  // A CFOP card started, a day ago: its own row, due, and ZZ's unchanged.
+  const std::string card = pairCardPool(Edges::Any).front();
+  review(data.f2lNoEo.data.cards[card].card, Grade::Good,
+         unixNow() - 2 * kSecondsPerDay, settings_.srs);
+  fresh.deactivate();
+  fresh.activate();
+  QTreeWidgetItem *zz = rowNamed("ZZ F2L pairs");
+  QTreeWidgetItem *cfop = rowNamed("CFOP F2L pairs");
+  QVERIFY(zz && cfop);
+  check(zz, data.f2l, Edges::Oriented);
+  check(cfop, data.f2lNoEo, Edges::Any);
+  QCOMPARE(zz->text(1), QString("-"));
+
+  // Each row opens F2L with its own EO setting, and Next up points at the
+  // CFOP cards due.
+  std::vector<std::pair<AppMode::Id, bool>> asked;
+  connect(&fresh, &TodayPage::practiceRequested, this,
+          [&](AppMode::Id mode, bool eo) { asked.emplace_back(mode, eo); });
+  auto *button = qobject_cast<QPushButton *>(
+      cfop->treeWidget()->itemWidget(cfop, 5)->findChild<QPushButton *>());
+  QVERIFY(button);
+  button->click();
+  button = qobject_cast<QPushButton *>(
+      zz->treeWidget()->itemWidget(zz, 5)->findChild<QPushButton *>());
+  QVERIFY(button);
+  button->click();
+  QCOMPARE(asked, (std::vector<std::pair<AppMode::Id, bool>>{
+                      {AppMode::F2L, false}, {AppMode::F2L, true}}));
+  for (QPushButton *b : fresh.findChildren<QPushButton *>()) {
+    if (b->objectName() == "todayNext") {
+      VERIFY_CONTAINS(b->accessibleDescription(), "CFOP F2L pairs");
+      b->click();
+    }
+  }
+  QCOMPARE(asked.size(), std::size_t{3});
+  QCOMPARE(asked.back(), std::pair(AppMode::F2L, false));
+
+  // In the window, the request switches F2L's EO setting first.
+  OPEN_PAGE(today, TodayPage, Today);
+  auto *f2l = page<F2LPage>();
+  QVERIFY(f2l->config().eo);
+  emit today->practiceRequested(AppMode::F2L, false);
+  QVERIFY(shownPage(*window_) == f2l);
+  QVERIFY(!f2l->config().eo);
+  QCOMPARE(f2l->tab(), Tab::Learn);
+  OPEN_PAGE(today2, TodayPage, Today);
+  emit today2->practiceRequested(AppMode::F2L, true);
+  QVERIFY(f2l->config().eo);
 }
 
 void GuiTest::eoCrossLearnAndTimed() {
@@ -1777,7 +2068,7 @@ void GuiTest::eoCrossLearnAndTimed() {
 
 void GuiTest::practiceModesComeBackAsLeft() {
   auto *eo = page<EoCrossPage>();
-  auto *tsle = page<TslePage>();
+  auto *f2l = page<F2LPage>();
   // Untimed isn't timed: a solve under way is there on the way back.
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->tab(), Tab::Untimed);
@@ -1788,7 +2079,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   typeMoves(parseAlgOrEmpty("R U"));
   const FaceletCube turned = eo->cube();
   const CubieCube state = eo->scrambled();
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->phase(), Phase::Solving);
   QVERIFY(eo->scrambled() == state);
@@ -1801,7 +2092,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   QTest::keyClick(window_.get(), Qt::Key_Space);
   QVERIFY(eo->inspecting());
   const std::size_t inspected = eo->data().inspection.size();
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->phase(), Phase::Ready);
   QCOMPARE(eo->data().inspection.size(), inspected);
@@ -1813,7 +2104,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   const std::size_t before = eo->data().timed.size();
   QTest::keyClick(window_.get(), Qt::Key_Space);
   QVERIFY(!eo->isBusy());
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->timedPhase(), DrillFlow::Phase::Waiting);
   QCOMPARE(eo->data().timed.size(), before);
@@ -1822,11 +2113,166 @@ void GuiTest::practiceModesComeBackAsLeft() {
   typeMoves(parseAlgOrEmpty("R"));
   QCOMPARE(eo->timedPhase(), DrillFlow::Phase::Running);
   QVERIFY(eo->isBusy());
-  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::Tsle));
+  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::F2L));
   QVERIFY(shownPage(*window_) == eo);
   QTest::keyClick(window_.get(), Qt::Key_Escape);
   QVERIFY(!eo->isBusy());
   eo->selectTab(Tab::Untimed);
+}
+
+namespace {
+
+// The figure in a column of the practice list's row for `key`; empty when
+// there is no such row.
+QString listCell(QWidget *page, const std::string &key, int column) {
+  auto *tree = page->findChild<QTreeWidget *>("practiceList");
+  if (!tree) {
+    return {};
+  }
+  for (QTreeWidgetItemIterator it(tree); *it; ++it) {
+    if ((*it)->data(0, Qt::UserRole).toString() == qs(key)) {
+      return (*it)->text(column);
+    }
+  }
+  return {};
+}
+
+std::size_t triesUnder(const PracticeTries &all, const std::string &key) {
+  auto it = all.find(key);
+  return it == all.end() ? std::size_t{0} : it->second.size();
+}
+
+// The Virtual/Physical picker of a practice page.
+QComboBox *cubePicker(QWidget *page) {
+  for (QComboBox *box : page->findChildren<QComboBox *>()) {
+    if (box->count() == 2 && box->itemText(1) == "Physical") {
+      return box;
+    }
+  }
+  return nullptr;
+}
+
+} // namespace
+
+// Untimed on a physical cube: a scramble, Space when the step is done,
+// then the optimal solutions to compare with, kept apart from the virtual
+// cube's solves.
+void GuiTest::eoCrossPhysicalUntimed() {
+  OPEN_PAGE(eo, EoCrossPage, EoCross);
+  const SolveStep step = SolveStep::EOCross;
+  eo->setStep(step);
+  eo->selectTab(Tab::Untimed);
+  QComboBox *picker = cubePicker(eo);
+  QVERIFY(picker);
+  QVERIFY(picker->isVisibleTo(eo));
+  const std::string virtualKey = "eocross";
+  const std::string physicalKey = untimedKey(CubeKind::Physical, "eocross");
+  const std::size_t virtualBefore = triesUnder(eo->data().learn, virtualKey);
+  const std::size_t physicalBefore = triesUnder(eo->data().learn, physicalKey);
+
+  eo->setPhysical(true);
+  QCOMPARE(eo->cubeKind(), CubeKind::Physical);
+  QCOMPARE(eo->phase(), Phase::Solving);
+  QVERIFY(eo->cubeHidden());
+  QTRY_VERIFY_WITH_TIMEOUT(!eo->scrambleText().isEmpty(), 30000);
+  {
+    // The scramble gives the state, held as it is shown.
+    FaceletCube scrambled;
+    scrambled.apply(parseAlgOrEmpty(eo->scrambleText().toStdString()));
+    QVERIFY(!scrambled.isSolved());
+  }
+  // The turning keys don't turn a cube that isn't there.
+  typeMoves({Move{MoveType::R, 1}});
+  QVERIFY(eo->cube() == eo->startCube());
+  QCOMPARE(eo->phase(), Phase::Solving);
+
+  KEY_TO(eo, Done, Qt::Key_Space);
+  QTRY_VERIFY_WITH_TIMEOUT(eo->analysisReady(), 30000); // the verdict waits
+  QTRY_VERIFY(eo->verdictHtml().contains("optimum"));
+  QVERIFY(!eo->cubeHidden());
+  // The optimal solutions are up, to compare with.
+  QVERIFY(!eo->shownSolutions().empty());
+  VERIFY_CONTAINS(eo->detailHtml(), "play:");
+  QCOMPARE(triesUnder(eo->data().learn, physicalKey), physicalBefore + 1);
+  QCOMPARE(eo->data().learn.at(physicalKey).back().moves, 0);
+  QVERIFY(!eo->data().learn.at(physicalKey).back().dnf);
+  QCOMPARE(triesUnder(eo->data().learn, virtualKey), virtualBefore);
+  QCOMPARE(listCell(eo, virtualKey, 1), QString::number(physicalBefore + 1));
+  // Enter plays the best from the start.
+  QTest::keyClick(window_.get(), Qt::Key_Return);
+  QVERIFY(doneHold(eo->cube(), step, eo->allowedHolds()).has_value());
+
+  // The virtual cube's figures are its own.
+  eo->setPhysical(false);
+  QCOMPARE(eo->cubeKind(), CubeKind::Virtual);
+  QVERIFY(!eo->cubeHidden());
+  QCOMPARE(listCell(eo, virtualKey, 1),
+           virtualBefore ? QString::number(virtualBefore) : QString("-"));
+  finishBackgroundWrites();
+  PracticeStore saved(QDir(dataDir_).filePath("eocross.json"));
+  QVERIFY(saved.load());
+  QVERIFY(saved.data == eo->data());
+}
+
+void GuiTest::f2lPhysicalUntimed() {
+  OPEN_PAGE(f2l, F2LPage, F2L);
+  QVERIFY(f2l->config().eo);
+  f2l->selectTab(Tab::Untimed);
+  QComboBox *picker = cubePicker(f2l);
+  QVERIFY(picker);
+  QVERIFY(picker->isVisibleTo(f2l));
+  const std::string virtualKey = untimedKey(CubeKind::Virtual, "whole");
+  const std::string physicalKey = untimedKey(CubeKind::Physical, "whole");
+  auto onDisk = [this](const char *file) {
+    finishBackgroundWrites();
+    PracticeStore store(QDir(dataDir_).filePath(file));
+    store.load();
+    return store.data;
+  };
+  // A physical try: the scramble, Space, then the best way through the
+  // pairs.
+  auto physicalTry = [&] {
+    QCOMPARE(f2l->phase(), Phase::Solving);
+    QVERIFY(f2l->cubeHidden());
+    QTRY_VERIFY_WITH_TIMEOUT(!f2l->scrambleText().isEmpty(), 30000);
+    typeMoves({Move{MoveType::R, 1}});
+    QVERIFY(f2l->cube() == f2l->startCube());
+    KEY_TO(f2l, Done, Qt::Key_Space);
+    QTRY_VERIFY_WITH_TIMEOUT(f2l->analysisReady(), 60000);
+    QTRY_VERIFY(f2l->verdictHtml().contains("→"));
+    QVERIFY(!f2l->cubeHidden());
+    VERIFY_CONTAINS(f2l->detailHtml(), "play:");
+  };
+  const std::size_t virtualBefore = triesUnder(f2l->data().learn, virtualKey);
+  const std::size_t physicalBefore = triesUnder(f2l->data().learn, physicalKey);
+  const std::size_t noEoBefore =
+      triesUnder(onDisk("f2l-noeo.json").learn, physicalKey);
+
+  f2l->setPhysical(true);
+  physicalTry();
+  QCOMPARE(triesUnder(f2l->data().learn, physicalKey), physicalBefore + 1);
+  QCOMPARE(f2l->data().learn.at(physicalKey).back().moves, 0);
+  QCOMPARE(triesUnder(f2l->data().learn, virtualKey), virtualBefore);
+  QCOMPARE(listCell(f2l, "whole", 1), QString::number(physicalBefore + 1));
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
+
+  // Without EO the try goes to that store.
+  F2LConfig cfop = f2l->config();
+  cfop.eo = false;
+  f2l->setConfig(cfop);
+  physicalTry();
+  QCOMPARE(triesUnder(onDisk("f2l-noeo.json").learn, physicalKey),
+           noEoBefore + 1);
+  QCOMPARE(triesUnder(onDisk("f2l.json").learn, physicalKey),
+           physicalBefore + 1);
+  cfop.eo = true;
+  f2l->setConfig(cfop);
+
+  f2l->setPhysical(false);
+  QCOMPARE(f2l->phase(), Phase::Solving);
+  QVERIFY(!f2l->cubeHidden());
+  QCOMPARE(listCell(f2l, "whole", 1),
+           virtualBefore ? QString::number(virtualBefore) : QString("-"));
 }
 
 // A scramble still being made when the alg sets change is of the cases
@@ -2147,6 +2593,7 @@ void GuiTest::quizAsksAmongLookAlikes() {
 
 void GuiTest::drillArmsAndStopsItself() {
   OPEN_PAGE(drill, DrillPage, Drill);
+  drill->drillSet("pll", false); // the set with the T perm alg
   // Drill every case, not only those learned in Learn.
   auto *pool = lastChild<QComboBox>(drill, [](QComboBox *box) {
     return box->findText("Being learned") >= 0;
@@ -2219,6 +2666,56 @@ void GuiTest::libraryAddsAnAlgAndUndoes() {
   QCOMPARE(savedAlgs("pll", "Ua"), std::vector<std::string>{});
   // The T perm alg was never touched.
   QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+}
+
+void GuiTest::libraryPictureFollowsSelection() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  const std::string first = "R U R' U R' U' R2 U' R' U R' U R";
+  const std::string second = "R U' R U R U R U' R' U' R2";
+  QVERIFY(library->setCaseAlgs("pll", "Ua", {first, second}, "Set algs"));
+  finishBackgroundWrites();
+  AlgLibrary lib(QDir(dataDir_).filePath("algsets"), ":/algsets");
+  lib.load();
+  const AlgSet *set = lib.find("pll");
+  QVERIFY(set);
+  const AlgCase *c = set->findCase("Ua");
+  const CaseGroup *g = set->groupOf("Ua");
+  QVERIFY(c && g);
+  const StepSpec &spec = set->specFor(*g);
+  auto expected = [&](const std::string &alg) {
+    auto view = algView(c->state, alg, spec.free, aufsOf(*set));
+    return view ? maskedFacelets(view->state, spec.mask, spec.free)
+                : FaceletCube{};
+  };
+  auto *list =
+      lastChild<AlgListWidget>(library, [](AlgListWidget *) { return true; });
+  QVERIFY(list);
+  QCOMPARE(list->topLevelItemCount(), 2);
+
+  list->setCurrentItem(list->topLevelItem(0));
+  QCOMPARE(list->topLevelItem(0)->text(1), QString("✓ main · 13 moves"));
+  QVERIFY(!list->topLevelItem(0)->text(1).contains("(U"));
+  const FaceletCube pictureOne = library->pictureShown();
+  QVERIFY(pictureOne == expected(first));
+
+  list->setCurrentItem(list->topLevelItem(1));
+  const FaceletCube pictureTwo = library->pictureShown();
+  QVERIFY(pictureTwo == expected(second));
+  QVERIFY(pictureTwo != pictureOne);
+  QVERIFY(list->topLevelItem(0)->text(1).contains("(U2)"));
+  QVERIFY(!list->topLevelItem(1)->text(1).contains("(U"));
+
+  list->setCurrentItem(list->topLevelItem(0));
+  QVERIFY(library->pictureShown() == pictureOne);
+  QVERIFY(!list->topLevelItem(0)->text(1).contains("(U"));
+  QVERIFY(library->caseSummaryText().startsWith("Shown from this alg"));
+
+  // A failing alg selected: the picture is the main alg's, and says so.
+  QVERIFY(
+      library->setCaseAlgs("pll", "Ua", {first, second, "R U R'"}, "Set algs"));
+  list->setCurrentItem(list->topLevelItem(2));
+  QVERIFY(library->pictureShown() == pictureOne);
+  VERIFY_CONTAINS(library->caseSummaryText(), "Shown from the main alg");
 }
 
 // Two cases may share a name: "Other case…" still files the alg under the
@@ -2337,6 +2834,13 @@ double contrast(const QColor &a, const QColor &b) {
 }
 
 } // namespace
+
+void GuiTest::doneMovesAreShownAsTurned() {
+  // Two quarter turns the same way show as the half turn they make, in the
+  // direction they were turned; a half turn keeps its spelling.
+  QCOMPARE(movesHtml(parseAlgOrEmpty("R R U' U' R2' R3 R3"), std::nullopt),
+           QString("R2 U2' R2' R3 R3"));
+}
 
 void GuiTest::practiceResultsAreWorded() {
   // The splits: a part's time runs from the end of the one before, its
@@ -2471,6 +2975,14 @@ void GuiTest::practiceKeysFollowThePhase() {
       untimed(P::Solving, [](auto &s) { s.hidden = s.hints = true; });
   QCOMPARE(names(hidden), QString("Space Shift+Space Esc"));
   QVERIFY(!hidden.message.isEmpty());
+  // A physical cube's try: Space once its scramble is shown.
+  QCOMPARE(names(untimed(P::Solving, [](auto &s) { s.physical = true; })),
+           QString("Shift+Space"));
+  const PracticeKeys physical = untimed(P::Solving, [](auto &s) {
+    s.physical = s.scrambleShown = s.hints = true;
+  });
+  QCOMPARE(names(physical), QString("Space Shift+Space"));
+  QVERIFY(!physical.message.isEmpty());
   // Nothing goes on while the verdict is worked out.
   const PracticeKeys waiting =
       untimed(P::Done, [](auto &s) { s.waiting = s.best = true; });
@@ -2511,7 +3023,7 @@ void GuiTest::practiceKeysFollowThePhase() {
     }
     return k;
   };
-  for (int bits = 0; bits < (1 << 10); ++bits) {
+  for (int bits = 0; bits < (1 << 12); ++bits) {
     for (P phase :
          {P::Idle, P::Ready, P::Choose, P::Demo, P::Solving, P::Done}) {
       PracticeFlow::State s;
@@ -2526,6 +3038,8 @@ void GuiTest::practiceKeysFollowThePhase() {
       s.choosingAgain = bits & 128;
       s.shiftSpaceGivesUp = bits & 256;
       s.best = bits & 512;
+      s.physical = bits & 1024;
+      s.scrambleShown = bits & 2048;
       for (const KeyHint &h : untimedKeys(s).keys) {
         const std::optional<TrainKeyEvent> k = keyOf(h.key);
         QVERIFY2(k, qPrintable(h.key));
@@ -2693,7 +3207,7 @@ void GuiTest::pagesTakeTheKeyboard() {
   QTest::keyClick(window_.get(), Qt::Key_Down);
   QTreeWidgetItem *picked = tables[0]->currentItem();
   QVERIFY(picked && picked->isSelected());
-  QCOMPARE(picked->text(0), QString("PLL"));
+  QCOMPARE(picked->text(0), QString("OCLL"));
   QTest::keyClick(window_.get(), Qt::Key_Return);
   QTRY_COMPARE(shownPage(*window_), page<LearnPage>());
 
@@ -3637,6 +4151,63 @@ void GuiTest::bareAltReachesTheMenuBar() {
   window_->setFocus();
 }
 
+// Y, T, X and . turn S, S', E and E'; a saved keymap gains the ones whose
+// key and move are both free, and keeps every binding it has.
+void GuiTest::sliceKeysAreDefaultAndAddedToSavedKeymaps() {
+  auto move = [](const char *text) { return parseAlgOrEmpty(text).front(); };
+  const Keymap defaults = Keymap::defaultLayout();
+  QCOMPARE(defaults.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QCOMPARE(defaults.lookup(Qt::Key_T, false), std::optional<Move>(move("S'")));
+  QCOMPARE(defaults.lookup(Qt::Key_X, false), std::optional<Move>(move("E")));
+  QCOMPARE(defaults.lookup(Qt::Key_Period, false),
+           std::optional<Move>(move("E'")));
+
+  // T is taken by x: it stays, so S' gets no key.
+  Keymap saved = Keymap::fromStrings({"T=x", "I=R"});
+  Keymap loaded = Keymap::withNewDefaults(saved);
+  QCOMPARE(loaded.lookup(Qt::Key_T, false), std::optional<Move>(move("x")));
+  QCOMPARE(loaded.lookup(Qt::Key_I, false), std::optional<Move>(move("R")));
+  QCOMPARE(loaded.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QCOMPARE(loaded.lookup(Qt::Key_X, false), std::optional<Move>(move("E")));
+  QCOMPARE(loaded.lookup(Qt::Key_Period, false),
+           std::optional<Move>(move("E'")));
+  for (const KeyBinding &b : loaded.bindings) {
+    QVERIFY(!(b.move == move("S'")));
+  }
+  QCOMPARE(loaded.bindings.size(), saved.bindings.size() + 3);
+
+  // A move turned by another key is not added; S2 is not S.
+  loaded = Keymap::withNewDefaults(Keymap::fromStrings({"B=S", "C=S2"}));
+  QVERIFY(!loaded.lookup(Qt::Key_Y, false));
+  QCOMPARE(loaded.lookup(Qt::Key_T, false), std::optional<Move>(move("S'")));
+
+  // A key bound with Shift only still counts as bound.
+  loaded = Keymap::withNewDefaults(Keymap::fromStrings({"Shift+X=R"}));
+  QVERIFY(!loaded.lookup(Qt::Key_X, false));
+  QCOMPARE(loaded.bindings.size(), std::size_t{1 + 3});
+
+  // Nothing to add to a full default keymap.
+  QCOMPARE(Keymap::withNewDefaults(defaults), defaults);
+
+  // The slice keys are added to a saved keymap once: a deleted one stays
+  // deleted at the next load.
+  QSettings q;
+  q.remove("input/sliceKeysAdded");
+  q.setValue("input/keymap", QStringList{"I=R"});
+  Keymap first = AppSettings::load().keymap;
+  QCOMPARE(first.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QVERIFY(q.contains("input/sliceKeysAdded"));
+  first.bindings.erase(
+      std::remove_if(first.bindings.begin(), first.bindings.end(),
+                     [](const KeyBinding &b) { return b.key == Qt::Key_Y; }),
+      first.bindings.end());
+  q.setValue("input/keymap", first.toStrings());
+  QVERIFY(!AppSettings::load().keymap.lookup(Qt::Key_Y, false));
+  q.remove("input/sliceKeysAdded");
+  q.remove("input/keymap");
+  QVERIFY(AppSettings::load().keymap.lookup(Qt::Key_Y, false));
+}
+
 // The key bindings as they are kept in the settings: lines that can't be
 // read, or bind a key the modes use, are left out and counted.
 void GuiTest::keymapIsSavedAndReadBack() {
@@ -4266,6 +4837,330 @@ void GuiTest::algLabFilterKeepsTheCaseShown() {
   QVERIFY(!candidates->item(0, 0)->data(Qt::UserRole + 7).isValid());
 }
 
+// Alg Lab's picture is the case as the selected alg sees it: that alg is
+// shown as typed, the others with the AUF they need from there.
+void GuiTest::algLabPictureFollowsSelection() {
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "Ua");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  QVERIFY(candidates);
+  const std::string first = "R U R' U R' U' R2 U' R' U R' U R";
+  const std::string second = "R U' R U R U R U' R' U' R2";
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  QVERIFY(add);
+  for (const std::string &alg : {first, second}) {
+    add->setText(qs(alg));
+    QMetaObject::invokeMethod(add, "returnPressed");
+  }
+  QVERIFY(candidates->rowCount() >= 2);
+  auto rowOf = [&](const std::string &alg) {
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        return r;
+      }
+    }
+    return -1;
+  };
+  AlgLibrary lib(QDir(dataDir_).filePath("algsets"), ":/algsets");
+  lib.load();
+  const AlgSet *set = lib.find("pll");
+  QVERIFY(set);
+  const AlgCase *c = set->findCase("Ua");
+  const CaseGroup *g = set->groupOf("Ua");
+  QVERIFY(c && g);
+  const StepSpec &spec = set->specFor(*g);
+  auto expected = [&](const std::string &alg) {
+    auto view = algView(c->state, alg, spec.free, aufsOf(*set));
+    return view ? maskedFacelets(view->state, spec.mask, spec.free)
+                : FaceletCube{};
+  };
+  QVERIFY(rowOf(first) >= 0 && rowOf(second) >= 0);
+  // The rows may move as their texts change: look each up again.
+  auto text = [&](const std::string &alg) {
+    return candidates->item(rowOf(alg), 0)->text();
+  };
+
+  candidates->selectRow(rowOf(first));
+  QVERIFY(lab->pictureShown() == expected(first));
+  QVERIFY(!text(first).contains("(U"));
+  const FaceletCube pictureOne = lab->pictureShown();
+
+  candidates->selectRow(rowOf(second));
+  QVERIFY(lab->pictureShown() == expected(second));
+  QVERIFY(lab->pictureShown() != pictureOne);
+  QVERIFY(!text(second).contains("(U"));
+  QVERIFY(text(first).contains("(U"));
+  QVERIFY(text(first).contains(qs(first)));
+
+  candidates->selectRow(rowOf(first));
+  QVERIFY(lab->pictureShown() == pictureOne);
+  QVERIFY(!text(first).contains("(U"));
+  QVERIFY(text(second).contains("(U"));
+  // Sorted by alg, the rows stay where they are as the selection moves.
+  candidates->sortByColumn(0, Qt::AscendingOrder);
+  auto order = [&] {
+    QStringList keys;
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      keys << candidates->item(r, 0)->data(Qt::UserRole).toString();
+    }
+    return keys;
+  };
+  const QStringList sorted = order();
+  for (const std::string &alg : {first, second, first}) {
+    candidates->clearSelection();
+    candidates->selectRow(rowOf(alg));
+    QCOMPARE(order(), sorted);
+    QCOMPARE(candidates->currentItem()->data(Qt::UserRole).toString(),
+             qs(labAlgKey(alg)));
+    QCOMPARE(candidates->selectionModel()->selectedRows().size(), 1);
+  }
+  candidates->sortByColumn(1, Qt::AscendingOrder);
+  removeCandidates(lab, {first, second}); // for the tests that follow
+}
+
+// The set keeps one alg for each effect: R2' is R2, so adding "R2'" for an
+// alg it has asks whether to replace it (one undoable edit), and making it
+// main moves the one it has.
+void GuiTest::algLabSetKeepsOneOfEachEffect() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "T");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  QVERIFY(candidates);
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  auto *toSet = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Add to set"; });
+  auto *makeMain = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Make main alg"; });
+  QVERIFY(add && toSet && makeMain);
+  auto typeAndSelect = [&](const std::string &alg) {
+    add->setText(qs(alg));
+    QMetaObject::invokeMethod(add, "returnPressed");
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        candidates->clearSelection();
+        candidates->selectRow(r);
+        return;
+      }
+    }
+    QFAIL("the alg isn't in the table");
+  };
+  const std::string turned = "R U R' U' R' F R2' U' R' U' R U R' F'";
+  typeAndSelect(turned);
+  auto answer = [](const QString &button) {
+    return [button](QWidget *m) {
+      if (auto *box = qobject_cast<QMessageBox *>(m)) {
+        for (QAbstractButton *b : box->buttons()) {
+          if (b->text() == button) {
+            b->click();
+          }
+        }
+      }
+    };
+  };
+  {
+    ModalWatcher watcher(answer("Cancel"));
+    toSet->click();
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+    VERIFY_CONTAINS(
+        watcher.texts.front(),
+        QString("Replace \"%1\" with \"%2\"?").arg(kTPerm, qs(turned)));
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  {
+    ModalWatcher watcher(answer("Replace"));
+    toSet->click();
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  QVERIFY(library->undoLast());
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  lab->selectCase("pll", "T");
+
+  const std::string other = "R2 F2 U R2 U2 F' U F' R2 F U' F' U F2";
+  typeAndSelect(other);
+  toSet->click();
+  QCOMPARE(savedAlgs("pll", "T"), (std::vector<std::string>{kTPerm, other}));
+
+  typeAndSelect("R2' F2 U R2 U2 F' U F' R2 F U' F' U F2");
+  makeMain->click();
+  QCOMPARE(savedAlgs("pll", "T"), (std::vector<std::string>{other, kTPerm}));
+
+  // Put back as it was, for the tests that follow.
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  removeCandidates(lab, {turned, "R2' F2 U R2 U2 F' U F' R2 F U' F' U F2"});
+  window_->activateWindow(); // the message boxes took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+}
+
+// An alg added in Library that the case has spelled otherwise (R2' for R2,
+// as Respell for hands may give) can replace the one it has, as one
+// undoable edit, or not.
+void GuiTest::librarySpellingOnlyDuplicateCanReplace() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  library->selectCase("pll", "T");
+  auto *field = lastChild<QLineEdit>(library, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("New alg");
+  });
+  QVERIFY(field);
+  const std::string turned = "R U R' U' R' F R2' U' R' U' R U R' F'";
+  auto answer = [](const QString &button) {
+    return [button](QWidget *m) {
+      if (auto *box = qobject_cast<QMessageBox *>(m)) {
+        for (QAbstractButton *b : box->buttons()) {
+          if (b->text() == button) {
+            b->click();
+          }
+        }
+      }
+    };
+  };
+  {
+    ModalWatcher watcher(answer("Cancel"));
+    field->setText(qs(turned));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+    VERIFY_CONTAINS(
+        watcher.texts.front(),
+        QString("Replace \"%1\" with \"%2\"?").arg(kTPerm, qs(turned)));
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  QCOMPARE(field->text(), qs(turned)); // kept, to change or clear
+  {
+    ModalWatcher watcher(answer("Replace"));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  QVERIFY(field->text().isEmpty());
+  // The very same alg again isn't asked about.
+  {
+    ModalWatcher watcher;
+    field->setText(qs(turned));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QVERIFY(watcher.seen.isEmpty());
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  field->clear();
+  QVERIFY(library->undoLast());
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  window_->activateWindow(); // the message boxes took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+}
+
+// "Respell for hands" offers the respelled alg and leaves the one typed as
+// it was: a new candidate beside it in Alg Lab, the new-alg field in
+// Library.
+void GuiTest::respellForHandsOnlyProposes() {
+  const std::string typed = "x R' U R' D2 R U' R' D2 R2 x'";
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "Aa");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  QVERIFY(candidates && add);
+  auto keys = [&] {
+    std::vector<std::string> out;
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      out.push_back(
+          candidates->item(r, 0)->data(Qt::UserRole).toString().toStdString());
+    }
+    std::ranges::sort(out);
+    return out;
+  };
+  const std::vector<std::string> before = keys();
+  add->setText(qs(typed));
+  QMetaObject::invokeMethod(add, "returnPressed");
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    if (candidates->item(r, 0)->data(Qt::UserRole).toString() == qs(typed)) {
+      candidates->clearSelection();
+      candidates->selectRow(r);
+    }
+  }
+  QMenu menu;
+  lab->fillModeMenu(menu);
+  QAction *respell = nullptr;
+  for (QAction *a : menu.actions()) {
+    if (a->text() == "Respell for hands") {
+      respell = a;
+    }
+  }
+  QVERIFY(respell);
+  respell->trigger();
+  std::vector<std::string> added;
+  std::ranges::set_difference(keys(), before, std::back_inserter(added));
+  QCOMPARE(added.size(), std::size_t{2});
+  QVERIFY(std::ranges::find(added, typed) != added.end());
+  const std::string respelled = added[0] == typed ? added[1] : added[0];
+  QVERIFY(fitAlg(stateSolvedBy(parseAlgOrEmpty(typed)),
+                 parseAlgOrEmpty(respelled), PieceMask{}, Aufs::None));
+  removeCandidates(lab, {typed, respelled});
+
+  OPEN_PAGE(library, LibraryPage, Library);
+  const std::vector<std::string> saved = savedAlgs("pll", "Aa");
+  QVERIFY(library->setCaseAlgs("pll", "Aa", {typed}, "Set algs"));
+  library->selectCase("pll", "Aa");
+  auto *algs = library->findChild<AlgListWidget *>();
+  auto *field = lastChild<QLineEdit>(library, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("New alg");
+  });
+  QVERIFY(algs && field && algs->topLevelItemCount() == 1);
+  field->setText("R U R'");
+  bool chose = false;
+  QTimer pick;
+  connect(&pick, &QTimer::timeout, &pick, [&] {
+    auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    if (!popup) {
+      return;
+    }
+    pick.stop();
+    for (QAction *a : popup->actions()) {
+      if (a->text() == "Respell for hands") {
+        chose = true;
+        a->trigger();
+      }
+    }
+    popup->close();
+  });
+  pick.start(20);
+  emit algs->customContextMenuRequested(
+      algs->visualItemRect(algs->topLevelItem(0)).center());
+  QVERIFY(chose);
+  QCOMPARE(field->text().toStdString(), respelled);
+  QCOMPARE(savedAlgs("pll", "Aa"), std::vector<std::string>{typed});
+  QCOMPARE(algs->topLevelItem(0)->text(0), qs(typed));
+  // What the field held comes back with an undo.
+  field->undo();
+  QCOMPARE(field->text(), QString("R U R'"));
+
+  // Only a rotation: nothing to propose, and the field keeps what it held.
+  QVERIFY(library->setCaseAlgs("pll", "Aa", {typed, "y"}, "Set algs"));
+  QCOMPARE(algs->topLevelItemCount(), 2);
+  chose = false;
+  pick.start(20);
+  emit algs->customContextMenuRequested(
+      algs->visualItemRect(algs->topLevelItem(1)).center());
+  QVERIFY(chose);
+  QCOMPARE(field->text(), QString("R U R'"));
+
+  field->clear();
+  QVERIFY(library->setCaseAlgs("pll", "Aa", saved, "Set algs"));
+  window_->activateWindow(); // the menu took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+}
+
 // While the generator runs, what it finds is added to the table, which
 // keeps its rows and the selection.
 void GuiTest::algLabSearchAddsRowsAsItFindsThem() {
@@ -4326,6 +5221,58 @@ void GuiTest::algLabSearchAddsRowsAsItFindsThem() {
     keys.insert(candidates->item(row, 0)->data(Qt::UserRole).toString());
   }
   QCOMPARE(keys.size(), candidates->rowCount());
+  lengthMode->setCurrentIndex(wasMode);
+  maxLength->setValue(wasLength);
+  maxResults->setValue(wasResults);
+}
+
+// Algs found but still waiting to be respelled when the search is stopped
+// are kept as found: the table has every alg the summary counts.
+void GuiTest::algLabStopKeepsAlgsWaitingToBeRespelled() {
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("oll", "oll2");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  auto *lengthMode = lastChild<QComboBox>(
+      lab, [](QComboBox *b) { return b->findText("Every length") >= 0; });
+  auto *maxLength = lastChild<QSpinBox>(
+      lab, [](QSpinBox *b) { return b->prefix() == "up to "; });
+  auto *maxResults = lastChild<QSpinBox>(
+      lab, [](QSpinBox *b) { return b->prefix() == "at most "; });
+  auto *find = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Find algs"; });
+  auto *stop = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Stop"; });
+  QVERIFY(candidates && lengthMode && maxLength && maxResults && find && stop);
+  const int wasMode = lengthMode->currentIndex();
+  const int wasLength = maxLength->value();
+  const int wasResults = maxResults->value();
+  lengthMode->setCurrentIndex(lengthMode->findText("Every length"));
+  maxLength->setValue(20);
+  maxResults->setValue(8);
+  const int before = candidates->rowCount();
+  lab->holdSpellingForTests(true);
+  find->click();
+  // The search reaches its cap with every alg it found still waiting.
+  QTRY_VERIFY_WITH_TIMEOUT(lab->spellingBacklog() == 8, 30000);
+  QVERIFY(stop->isEnabled());
+  QCOMPARE(candidates->rowCount(), before);
+  stop->click();
+  QTRY_VERIFY_WITH_TIMEOUT(!stop->isEnabled(), 20000);
+  lab->holdSpellingForTests(false);
+  QCOMPARE(lab->spellingBacklog(), 0);
+  auto *status = lastChild<QLabel>(
+      lab, [](QLabel *l) { return l->text().contains(", shortest "); });
+  QVERIFY(status);
+  QVERIFY2(status->text().startsWith("8 algs"), qPrintable(status->text()));
+  QCOMPARE(candidates->rowCount(), before + 8);
+
+  std::vector<std::string> added;
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    added.push_back(
+        candidates->item(r, 0)->data(Qt::UserRole).toString().toStdString());
+  }
+  removeCandidates(lab, added); // the set's algs stay
   lengthMode->setCurrentIndex(wasMode);
   maxLength->setValue(wasLength);
   maxResults->setValue(wasResults);
@@ -4430,14 +5377,14 @@ void GuiTest::startupProblemsShowInOneWindow() {
   QVERIFY(dir.isValid());
   QVERIFY(writeFile(dir.filePath("sessions.json"), "not json"));
   QVERIFY(writeFile(dir.filePath("f2l.json"), "not json"));
-  QVERIFY(writeFile(dir.filePath("tsle.json"), "not json either"));
+  QVERIFY(writeFile(dir.filePath("eocross.json"), "not json either"));
   QVERIFY(writeFile(dir.filePath("algsets/broken.json"), "{"));
   ModalWatcher watcher;
   MainWindow second(settings_, dir.path());
   QCOMPARE(watcher.seen, QStringList{});
   const QStringList problems = second.startupProblems();
   QVERIFY2(problems.size() >= 4, qPrintable(problems.join("\n")));
-  for (const char *file : {"f2l.json", "tsle.json", "broken.json"}) {
+  for (const char *file : {"f2l.json", "eocross.json", "broken.json"}) {
     QVERIFY2(std::ranges::any_of(
                  problems, [&](const QString &p) { return p.contains(file); }),
              file);
@@ -4674,7 +5621,7 @@ void GuiTest::onlyTheShownPageIsActive() {
       page<LearnPage>(),   page<DrillPage>(),   page<LibraryPage>(),
       page<TimerPage>(),   page<UntimedPage>(), page<MoveCountPage>(),
       page<EoCrossPage>(), page<AlgLabPage>(),  page<F2LPage>(),
-      page<TslePage>(),    page<TodayPage>()};
+      page<TodayPage>()};
   for (AppMode::Id m : AppMode::sidebarOrder()) {
     ModePage *shown = pages[static_cast<std::size_t>(m)];
     QVERIFY2(switchTo(m, shown), qPrintable(AppMode::label(m)));

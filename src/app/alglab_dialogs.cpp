@@ -336,9 +336,9 @@ GripProfileDialog::GripProfileDialog(const ErgoProfile &profile,
          "sits as the wrist turns it: home, up or down a quarter turn (the "
          "right thumb goes up with R, the left thumb down with L), far up "
          "or far down. A trick turns its move from the grips listed under "
-         "From and moves its hand's thumb by Turn steps; a rotation lets go "
-         "with both hands, which take the cube again home. Lower is "
-         "easier."),
+         "From and moves its hand's thumb by Turn steps; with Rotation the "
+         "hands that don't do it let go and take the cube again home. "
+         "Lower is easier."),
       this);
   intro->setWordWrap(true);
   layout->addWidget(intro);
@@ -384,7 +384,9 @@ GripProfileDialog::GripProfileDialog(const ErgoProfile &profile,
       tr("Steps the hand's thumb moves: R is +1 for the right hand, L is -1 "
          "for the left"));
   tricks_->horizontalHeaderItem(TReset)->setToolTip(
-      tr("Both hands let go and take the cube again home (x, y, z)"));
+      tr("The hands that don't do the trick let go and take the cube again "
+         "home: both for a rotation with both hands, the other hand for one "
+         "turned by one wrist (x as r)"));
   tricks_->verticalHeader()->hide();
   tricks_->horizontalHeader()->setSectionResizeMode(THow, QHeaderView::Stretch);
   for (const GripTrick &t : g.tricks) {
@@ -652,7 +654,8 @@ void LabCaseDialog::validate() {
     ll.lastLayer(Free::PermAndOri, Free::PermAndOri);
     r.spec.view =
         withinMask(r.state, ll) ? DiagramView::TopLayer : DiagramView::Iso3D;
-    diagram_->setPixmap(labDiagram(r, settings_, scaledToText(kLargeDiagram),
+    diagram_->setPixmap(labDiagram(r, r.state, settings_,
+                                   scaledToText(kLargeDiagram),
                                    devicePixelRatioF()));
   } else {
     diagram_->clear();

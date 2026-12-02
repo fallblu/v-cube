@@ -17,9 +17,9 @@ and `%LOCALAPPDATA%\v-cube\` on Windows.
 | `sessions.json` | Timed sessions |
 | `untimed.json` | Untimed sessions |
 | `movecounts.json` | Move Count sessions |
-| `eocross.json` | EO Cross: Learn solves and timed attempts |
-| `f2l.json` | F2L: cards, Learn solves and timed attempts |
-| `tsle.json` | TSLE: cards, Learn solves, timed attempts and OCLL algs |
+| `eocross.json` | EO Cross: Untimed solves and timed attempts |
+| `f2l.json` | F2L with EO (ZZ F2L): cards, Untimed solves and timed attempts |
+| `f2l-noeo.json` | F2L without EO (CFOP F2L): the same |
 | `alglab.json` | Alg Lab: lab cases, candidates, test sessions, times, profiles |
 | `backups/` | Daily backups |
 | `v-cube.lock` | Marks the running copy, so a second one hands over to it |
@@ -97,8 +97,8 @@ Every data file is a JSON object with a `format` and a `version`:
 | Timed sessions | `v-cube.sessions` (may be missing) | 1 |
 | Untimed sessions | `v-cube.untimed` | 1 |
 | Move Count sessions | `v-cube.movecount` | 1 |
-| EO Cross, F2L, TSLE | `v-cube.practice` | 1 |
-| Alg Lab | `v-cube.alglab` | 2 (added grip profiles; a version 1 file gets the built-in one) |
+| EO Cross, F2L | `v-cube.practice` | 1 |
+| Alg Lab | `v-cube.alglab` | 3 (2 added grip profiles, a version 1 file gets the built-in one; 3 came with new fingertricks: reading an older file replaces built-in profiles saved untouched with the new ones, and keeps edited ones, with a note once) |
 
 A file with another `format` can't be read. A missing `version` is read as
 1. Unknown keys are ignored (in an alg set, the app names them at startup,
@@ -115,6 +115,9 @@ otherwise. Scrambles, algs and solutions are move text (`R U R' U'`, `r`,
 `algsets/<id>.json`, one file per set. Built-in sets are copied in on first
 run and are then yours to edit. `algsets/installed-builtins.json` lists the
 ones copied, so a built-in set you deleted isn't copied in again.
+The built-in sets are OCLL, OLL and PLL. Sets an earlier version
+shipped that are no longer built in stay in a library that has them, as
+ordinary sets of yours (not `builtin`).
 
 ```json
 {
@@ -352,10 +355,12 @@ alg-set types become `333`.
 A new Untimed file starts with one session; a new Move Count file with one
 virtual-cube session per step.
 
-## EO Cross, F2L and TSLE
+## EO Cross and F2L
 
-`eocross.json`, `f2l.json` and `tsle.json` (all `"v-cube.practice"`) hold
-what each of the three practice modes keeps:
+`eocross.json`, `f2l.json` and `f2l-noeo.json` (all `"v-cube.practice"`)
+hold what the practice modes keep. F2L's EO setting picks the file: with
+EO (ZZ F2L) is `f2l.json`, without (CFOP F2L) is `f2l-noeo.json`. The two
+are recorded apart, and Today counts both:
 
 ```json
 {
@@ -364,12 +369,13 @@ what each of the three practice modes keeps:
                                          "attempts": [[1794000000, 0, 0, "learn"]]}}},
   "choices": {"front/URF1-UB0": ["U R U' R'", "U2 R U R' U R U' R'"]},
   "learn": {"whole": [{"timestamp": 1794000200, "moves": 31, "best": 24,
-                       "extra": 4.5, "hint": true}]},
+                       "extra": 4.5, "hint": true}],
+            "physical/whole": [{"timestamp": 1794000250, "best": 24}]},
   "inspection": {"eocross": [{"timestamp": 1794000300, "inspect": 16200,
                               "over": true, "moves": 8, "best": 7, "extra": 1}]},
-  "timed": {"virtual/zz-1": [{"timestamp": 1794000400, "ms": 14200,
+  "timed": {"virtual/zz": [{"timestamp": 1794000400, "ms": 14200,
                               "moves": 31, "best": 24, "extra": 4.5}],
-            "physical/zz-1": [{"timestamp": 1794000500, "ms": 15900,
+            "physical/zz": [{"timestamp": 1794000500, "ms": 15900,
                                "dnf": true}]},
   "notes": {"ocll/antisune": "L' U' L U' L' U2 L",
             "sheet": "deleted/zz-f2l.20261116-092557.json",
@@ -381,26 +387,26 @@ what each of the three practice modes keeps:
   [progress](#progress) is. The key is the case: in F2L a pair case for
   the front slots or the back ones (`front/URF1-UB0`: the side, then where
   the corner and edge are, seen for the front-right slot, with the twist
-  and flip), in TSLE a TSLE case (`UF-CW-0120`). EO Cross has none. A case
+  and flip). EO Cross has none. A case
   never started is put in the learn queue when the mode first asks for a
   card. F2L cards of before, keyed by the case alone, are dropped.
 - `choices`: F2L's solutions chosen for each card, written for the side's
   own slot (FR for `front/`, BR for `back/`) and done mirrored in the
   other. Kept when the cards are cleared.
 - `learn`: the Untimed tab's solves, by group, the last 200 of each:
-  `whole` in F2L and TSLE, the step (`eo`, `eoline`, `eo+1`, `eo+2`,
-  `eocross`) in EO Cross.
+  `whole` in F2L, the step (`eo`, `eoline`, `eo+1`, `eo+2`, `eocross`) in
+  EO Cross. A try on a physical cube (Untimed's **Cube** set to Physical)
+  is under `physical/` and the group (`physical/whole`,
+  `physical/eocross`), with `best` but no `moves`, since the solve isn't
+  seen; the virtual cube's are under the plain group.
 - `inspection`: EO Cross's Inspection tries by step, the last 200 of each.
 - `timed`: timed attempts, the last 200 of each group, by cube and group:
-  `virtual/` or `physical/`, then the step (EO Cross), the method (F2L:
-  `zz-1`, `zz`, `cfop`, `cfop-1`) or the case the solve started from
-  (TSLE).
-- `notes`: TSLE's OCLL algs changed from the default ones, as
-  `ocll/<id>` (an alg that doesn't solve its OCLL is ignored). In F2L,
-  `sheet` says where the algs of your set of pair cases were read from
-  (once, from the library or the newest deleted copy of the set), and
-  `sheet/<card>` holds each card's alg, offered ticked when its solutions
-  are chosen.
+  `virtual/` or `physical/`, then the step (EO Cross) or the method
+  (F2L: `zz` in `f2l.json`, `cfop` in `f2l-noeo.json`).
+- `notes`: in F2L, `sheet` says where the algs of your set of pair cases
+  were read from (once, from the library or the newest deleted copy of the
+  set), and `sheet/<card>` holds each card's alg, offered ticked when its
+  solutions are chosen.
 
 A try has `timestamp` and, left out when they don't apply: `ms` (timed
 attempts), `moves` (HTM; none on a physical cube), `best` (the best
@@ -410,15 +416,23 @@ stopped with the step not done), `hint`, `inspect` (Inspection: the time
 looked before the first face turn) and `over` (that went over the limit).
 
 Before the modes had their tabs they kept other files under the same
-names (`"v-cube.eocross"`, `"v-cube.f2l"`, `"v-cube.tsle"`). Such a file
-is moved to `deleted/` when the mode starts; only TSLE's OCLL algs are
-carried over.
+names (`"v-cube.eocross"`, `"v-cube.f2l"`). Such a file is moved to
+`deleted/` when the mode starts.
 
-The modes' choices are in the settings file under `[eocross]`, `[f2l]` and
-`[tsle]`: `tab` (`learn`, `inspection`, `untimed` or `timed`) and
-`physical` in each, and the mode's own options (`step` and
-`inspectionLimit` in seconds for EO Cross; `method` and `leave` for F2L;
-`slots` for TSLE).
+**From before the EO setting.** `f2l.json` used to hold both methods, and
+the tries of the method `cfop` are moved to `f2l-noeo.json` the first time
+they are read. The tries of the last-slot methods (`zz-1`, `cfop-1`) are
+dropped, and the backup of that day keeps them. Cards and Untimed solves
+stay in `f2l.json`, as with EO. The file of the removed last-slot mode
+(TSLE), `tsle.json`, if you have one, is no longer read or written; it
+stays in the folder, and in the backups, and is safe to delete.
+
+The modes' choices are in the settings file under `[eocross]` and `[f2l]`:
+`tab` (`learn`, `inspection`, `untimed` or `timed`) and `physical` in each,
+and the mode's own options (`step` and `inspectionLimit` in seconds for EO
+Cross; `eo`, true or false, for F2L). A file from before the EO setting
+has `method` instead: `zz` and `zz-1` read as `eo` true, `cfop` and
+`cfop-1` as false.
 
 ## Alg Lab
 
@@ -426,7 +440,7 @@ The modes' choices are in the settings file under `[eocross]`, `[f2l]` and
 
 ```json
 {
-  "format": "v-cube.alglab", "version": 2, "current": 0,
+  "format": "v-cube.alglab", "version": 3, "current": 0,
   "sessions": [{"id": "3fa2c41b09de", "name": "Session 1",
                 "cube": "physical", "order": "interleaved", "reps": 12,
                 "warmup": 1, "trim": 0, "randomAuf": false,
@@ -463,7 +477,10 @@ The modes' choices are in the settings file under `[eocross]`, `[f2l]` and
 
 - A case is named by a key: `set:<set id>/<case id>` for a case of an alg
   set, `lab:<id>` for a lab case. Algs are written out plainly (one space
-  between moves, `R'` for `R3`), which is how an alg's times find it.
+  between moves, no brackets), keeping each move's spelling (`R3`, `R'`,
+  `R2` and `R2'` are four ways to write a move), which is how an alg's times
+  find it. Typed algs are never rewritten in the alg sets, candidates or
+  here.
 - `sessions`: the test sessions, each with an `id` its attempts keep, its
   options (`cube`, `order` `"interleaved"` or `"blocked"`, `reps`,
   `warmup` reps, `trim` per cent, `randomAuf`) and its `entries`.
@@ -501,14 +518,14 @@ and its `tricks`, each with:
 
 | Key | Meaning |
 | --- | --- |
-| `move` | the move it turns, as written (`R2`) |
+| `move` | the move it turns, as written (`R2`, `R2'`, `R3`, `R3'`; a half turn written one way is a different trick from the other) |
 | `hand` | `right`, `left`, `both` or `either` |
 | `finger` | `thumb`, `index`, `middle`, `ring`, `wrist` or `hands` |
 | `how` | shown with them (`flick`, `push`) |
 | `from` | the grips it starts from: `far down`, `down`, `home`, `up`, `far up`, comma-separated, or `any` |
 | `turn` | the steps its hand's thumb moves (R is 1) |
 | `cost` | its cost |
-| `reset` | optional, `true`: both hands end at home (rotations) |
+| `reset` | optional, `true`: the hands that don't do the trick let go and end at home (both for a `both` trick, the other hand for a one-hand rotation) |
 | `off` | optional, `true`: never chosen |
 
 A trick that can't be read is left out.

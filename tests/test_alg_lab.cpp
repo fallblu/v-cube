@@ -76,7 +76,9 @@ TEST_CASE("lab case keys and alg keys", "[alglab]") {
   CHECK_FALSE(LabCaseKey::parse("set:pll"));
   CHECK_FALSE(LabCaseKey::parse("nope"));
   CHECK(labAlgKey(" (R U  R' U')  ") == "R U R' U'");
-  CHECK(labAlgKey("R3 U") == "R' U");
+  CHECK(labAlgKey("R3 U") == "R3 U");
+  CHECK(labAlgKey("R3  U2'") == "R3 U2'");
+  CHECK(labAlgKey("R U R' U' R3").ends_with("R3"));
   CHECK(labAlgKey("R U )") == "R U )");
 
   LabCase c{"1", "Sune", "R U2 R' U' R U' R'", "LL:p", true, true};
@@ -326,16 +328,17 @@ TEST_CASE("the Alg Lab file keeps everything", "[alglab][io]") {
   CHECK_FALSE(validCost(std::numeric_limits<double>::infinity()));
   CHECK_FALSE(validCost(-0.5));
 
-  // A version 1 file gets the built-in grip profile first.
-  o = algLabToJson(d);
-  QJsonArray moveOnly;
-  moveOnly.append(o["profiles"].toArray()[1]);
-  o["profiles"] = moveOnly;
+  // A version 1 file gets the built-in grip profile first, and its
+  // untouched copy of an old move profile loads as the current one.
+  AlgLabData v1;
+  v1.profiles = {previousBuiltinErgoProfiles()[1]};
+  o = algLabToJson(v1);
   o["version"] = 1;
   auto old = algLabFromJson(o).profiles;
   REQUIRE(old.size() == 2);
   CHECK(old[0] == builtinErgoProfiles().front());
   CHECK(old[1] == builtinErgoProfiles()[1]);
+  CHECK(old[1] != previousBuiltinErgoProfiles()[1]);
   o["version"] = 2;
   CHECK(algLabFromJson(o).profiles.size() == 1);
 
@@ -358,6 +361,100 @@ TEST_CASE("the Alg Lab file keeps everything", "[alglab][io]") {
   CHECK(again.candidates({"", "1"}).size() == 1);
   CHECK(again.clearAttempts({"", "1"}, "R U") == 1);
   CHECK(again.newCaseId() == "2");
+}
+
+TEST_CASE("saved built-in profiles are upgraded when an older file loads",
+          "[alglab][io]") {
+  const ErgoProfile &grip = builtinErgoProfiles().front();
+  const ErgoProfile &oldGrip = previousBuiltinErgoProfiles().front();
+  REQUIRE(oldGrip.name == grip.name);
+  REQUIRE(oldGrip != grip);
+  REQUIRE(previousBuiltinErgoProfiles().size() == 3);
+  // The frozen move profiles, as written on main (spot values).
+  const ErgoProfile &rh = previousBuiltinErgoProfiles()[1];
+  CHECK(rh.name == "Right-handed 2H");
+  CHECK(rh.moves.at("U") == 1.0);
+  CHECK(rh.moves.at("S") == 2.6);
+  CHECK(rh.moves.at("E'") == 2.6);
+  CHECK(rh.moves.at("M") == 1.6);
+  CHECK(rh.moves.at("M'") == 1.4);
+  CHECK(rh.moves.at("l2") == 2.3);
+  CHECK(rh.otherMove == 2.5);
+  CHECK(rh.axisChange == 0.15);
+  CHECK(rh.rules.size() == 8);
+  const ErgoProfile &oh = previousBuiltinErgoProfiles()[2];
+  CHECK(oh.name == "One-handed (right)");
+  CHECK(oh.moves.at("L") == 4.0);
+  CHECK(oh.moves.at("S2") == 5.5);
+  CHECK(oh.otherMove == 3.5);
+  CHECK(oh.axisChange == 0.3);
+  CHECK(oh.rules.size() == 2);
+
+  auto fileWith = [](const std::vector<ErgoProfile> &ps, int version) {
+    AlgLabData d;
+    d.profiles = ps;
+    QJsonObject o = algLabToJson(d);
+    o["version"] = version;
+    return o;
+  };
+  ErgoProfile custom = builtinErgoProfiles()[1];
+  custom.name = "Mine";
+  custom.moves["R"] = 9.0;
+
+  // Untouched old copies of the move profiles become the new ones.
+  for (std::size_t i = 1; i < 3; ++i) {
+    AlgLabData up =
+        algLabFromJson(fileWith({previousBuiltinErgoProfiles()[i]}, 2));
+    REQUIRE(up.profiles.size() == 1);
+    CHECK(up.profiles[0] == builtinErgoProfiles()[i]);
+  }
+
+  // An untouched old copy becomes the new one; a custom profile stays.
+  bool kept = true;
+  AlgLabData a = algLabFromJson(fileWith({oldGrip, custom}, 2), &kept);
+  REQUIRE(a.profiles.size() == 2);
+  CHECK(a.profiles[0] == grip);
+  CHECK(a.profiles[1] == custom);
+  CHECK_FALSE(kept);
+
+  // An edited copy (one cost changed) is kept, and reported.
+  ErgoProfile edited = oldGrip;
+  edited.grips->tricks.front().cost += 0.5;
+  kept = false;
+  a = algLabFromJson(fileWith({edited}, 2), &kept);
+  REQUIRE(a.profiles.size() == 1);
+  CHECK(a.profiles[0] == edited);
+  CHECK(kept);
+
+  // The function alone, on the profiles as they are in memory.
+  std::vector<ErgoProfile> ps = {oldGrip, edited, custom};
+  ps[1].name = "Right-handed 2H";
+  ps[1].moves["R"] = 4.0;
+  CHECK(upgradeBuiltinProfiles(ps));
+  CHECK(ps[0] == grip);
+  CHECK(ps[1].moves.at("R") == 4.0);
+  CHECK(ps[2] == custom);
+
+  // A current file isn't touched.
+  a = algLabFromJson(fileWith({oldGrip}, 3), &kept);
+  CHECK(a.profiles[0] == oldGrip);
+
+  // The store reports it, and a file it saves is the current version.
+  QTemporaryDir dir;
+  QString path = QDir(dir.path()).filePath("alglab.json");
+  {
+    QFile f(path);
+    REQUIRE(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(fileWith({edited}, 2)).toJson());
+  }
+  AlgLabStore store(path);
+  REQUIRE(store.load());
+  CHECK(store.keptEditedProfiles());
+  CHECK(store.profiles().front() == edited);
+  REQUIRE(store.save());
+  QFile f(path);
+  REQUIRE(f.open(QIODevice::ReadOnly));
+  CHECK(QJsonDocument::fromJson(f.readAll()).object()["version"] == 3);
 }
 
 TEST_CASE("an Alg Lab file edited by hand reads what can be used",
@@ -573,9 +670,6 @@ TEST_CASE("the ids kept in files read back as their values", "[io]") {
   checkIds({PickMode::Random, PickMode::Weighted, PickMode::InOrder,
             PickMode::Recap},
            pickModeId, pickModeFromId);
-  using M = F2LMethod;
-  checkIds({M::ZZMinus1, M::ZZ, M::CFOP, M::CFOPMinus1}, methodId,
-           methodFromId);
 
   // Every source is written and read back in a file.
   AlgLabData d;

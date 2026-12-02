@@ -24,6 +24,7 @@ add_library(vcube_train STATIC
   practice.cpp
   practice_flow.cpp
   reduction.cpp
+  respell.cpp
   solve_review.cpp
   srs.cpp
   set_scramble.cpp
@@ -31,7 +32,6 @@ add_library(vcube_train STATIC
   timed_flow.cpp
   timer.cpp
   today.cpp
-  tsle.cpp
 )
 target_include_directories(vcube_train PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(vcube_train PUBLIC vcube_cube PRIVATE vcube_strict)

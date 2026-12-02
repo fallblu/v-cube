@@ -49,6 +49,7 @@ std::string labAlgKey(std::string_view alg) {
   if (!parsed || parsed.alg.empty()) {
     return cleanAlgText(alg);
   }
+  // The key keeps the spelling: R3 plans differently from R'.
   return toString(parsed.alg);
 }
 
@@ -296,9 +297,9 @@ CubieCube labSetup(const CubieCube &state, const std::string &alg,
   CubieCube s = state;
   Alg rest = parseAlgOrEmpty(alg);
   int after = 0;
-  if (auto d = displayOrientation(state, alg, free, aufs)) {
-    s = d->state;
-    rest = parseAlgOrEmpty(d->alg);
+  if (auto view = algView(state, alg, free, aufs)) {
+    s = view->state;
+    rest = parseAlgOrEmpty(view->rest);
     if (auto fit = fitAlg(s, rest, free, aufs)) {
       s = s * uTurn(fit->before);
       after = fit->after;

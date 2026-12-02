@@ -23,7 +23,7 @@ constexpr std::array<int, 6> kLimits = {0, 8, 10, 15, 20, 30};
 
 // The rotations that turn a cube held as `from` to `to`.
 Alg rotationBetween(Hold from, Hold to) {
-  Alg r = invert(holdRotation(from));
+  Alg r = plainSpelling(invert(holdRotation(from)));
   Alg on = holdRotation(to);
   r.insert(r.end(), on.begin(), on.end());
   return simplify(r);
@@ -143,7 +143,10 @@ std::optional<PracticePage::Setup> EoCrossPage::setUp(const std::string &) {
   s.cube = scrambled_.toFacelets();
   s.cube.apply(holdRotation(shown_));
   s.state = scrambled_;
-  s.group = std::string(stepId(solving_));
+  // Timed's key adds the cube itself.
+  s.group = tab() == Tab::Timed
+                ? std::string(stepId(solving_))
+                : untimedKey(cubeKind(), std::string(stepId(solving_)));
   requestAnalysis();
   return s;
 }

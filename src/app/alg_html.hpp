@@ -42,6 +42,13 @@ QString chainHtml(const AlgSet &set, const CubieCube &state, Mirror world);
 // and kept on its own.
 QString movesHtml(const Alg &moves, std::optional<std::size_t> mark);
 
+// An alg as typed, the part the picture already did (`prefix`) greyed in
+// the palette's PlaceholderText colour, both HTML-escaped.
+QString algHtml(const AlgView &v);
+// What a reveal says to do: the AUF as a note of its own, then the typed
+// alg with its greyed prefix.
+QString algHtml(const ViewAlg &alg);
+
 // A grade's name ("Good") and its colour.
 const char *gradeName(Grade g);
 QString gradeColour(Grade g);

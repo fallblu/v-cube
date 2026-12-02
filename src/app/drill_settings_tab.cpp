@@ -34,8 +34,8 @@ DrillSettingsTab::DrillSettingsTab(const DrillSettings &settings,
   holdSpin_->setSuffix(" ms");
   holdSpin_->setSpecialValueText(tr("None"));
   holdSpin_->setValue(settings_.holdMs);
-  holdSpin_->setToolTip(tr("Drill's own hold time (also EO Cross, F2L and "
-                           "TSLE Timed), for a physical cube and for holding "
+  holdSpin_->setToolTip(tr("Drill's own hold time (also EO Cross and F2L "
+                           "Timed), for a physical cube and for holding "
                            "Space on the virtual cube"));
   timing->insertRow(row, tr("Drill and practice Timed, hold to start:"),
                     holdSpin_);
@@ -48,7 +48,7 @@ DrillSettingsTab::DrillSettingsTab(const DrillSettings &settings,
                       true);
   giveUpBox_->addItem(tr("Backspace"), false);
   giveUpBox_->setCurrentIndex(settings_.shiftSpaceGivesUp ? 0 : 1);
-  giveUpBox_->setToolTip(tr("Also in EO Cross, F2L and TSLE, on every tab"));
+  giveUpBox_->setToolTip(tr("Also in EO Cross and F2L, on every tab"));
   form->addRow(tr("Give a case up with:"), giveUpBox_);
   afterDnfBox_ = new QComboBox(this);
   afterDnfBox_->addItem(tr("Space goes on to the next case (Tab practises)"),

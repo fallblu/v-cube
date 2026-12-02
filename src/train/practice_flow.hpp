@@ -9,8 +9,8 @@
 
 namespace vcube {
 
-// What the keys of a practice mode's tabs that aren't timed do (EO Cross,
-// F2L and TSLE; the Timed tab's are DrillFlow's), as a pure function of
+// What the keys of a practice mode's tabs that aren't timed do (EO Cross
+// and F2L; the Timed tab's are DrillFlow's), as a pure function of
 // where the tab is: the page passes a key and the state in and does what
 // key() returns. The page's key hints are worked out from the same state
 // (untimedKeys()), so that the keys and their hints can't drift apart.
@@ -24,7 +24,9 @@ namespace vcube {
 //            again; a turn that does the case ends it
 //   Solving  Tab a hint, the give-up key (Shift+Space, or Backspace in
 //            Settings) gives up, Esc starts again; on a hidden cube Space
-//            shows it and the try is judged
+//            shows it and the try is judged. Untimed on a physical cube:
+//            once its scramble is shown Space ends the try, and nothing
+//            turns
 //   Done     Space next, Enter plays the best, Tab the details, 1-4 change
 //            a card's grade, 0 changes its solutions, Delete drops an
 //            Untimed or Inspection try just kept, Esc the same state again;
@@ -52,6 +54,8 @@ public:
     bool chooser = false;  // the card's solutions can be changed (0)
     bool recorded = false; // Done: an Untimed or Inspection try was kept
     bool shiftSpaceGivesUp = true; // else Backspace does
+    bool physical = false;         // Untimed, solved on a physical cube
+    bool scrambleShown = false;    // ...whose scramble is shown
   };
 
   enum class Action {
@@ -67,6 +71,7 @@ public:
     StillWorking,  // Space while the verdict is worked out: say so
     Introduced,    // a new case skipped or done: shown
     Reveal,        // the hidden cube shown again: judge the try (`gaveUp`)
+    EndAttempt,    // a physical cube's try is done: judge it
     GiveUp,        // give the try up (the cube shown again)
     GiveUpKeyHint, // Backspace while Shift+Space gives up: say so
     Hint,          // a hint for the solve under way

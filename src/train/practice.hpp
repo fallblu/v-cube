@@ -12,10 +12,10 @@
 
 namespace vcube {
 
-// What EO Cross, F2L and TSLE mode keep, each in the same way. A mode has
+// What EO Cross and F2L mode keep, each in the same way. A mode has
 // three tabs of these:
 //
-//   Learn       (F2L, TSLE) the step's cases as cards, graded and spaced
+//   Learn       (F2L) the step's cases as cards, graded and spaced
 //               as Learn mode's are, one unit of the step at a time.
 //   Inspection  (EO Cross) the step planned in inspection and done
 //               blind: tries kept by group, with the inspection time.
@@ -74,7 +74,7 @@ struct PracticeData {
   PracticeTries timed;
   // The solutions chosen for a card (F2L), by card.
   std::map<std::string, std::vector<std::string>> choices;
-  // What else a mode keeps (TSLE: its OCLL algs, by id).
+  // What else a mode keeps.
   std::map<std::string, std::string> notes;
 
   // The newest tries of a group are kept.
@@ -88,6 +88,10 @@ struct PracticeData {
 // "virtual/eocross", "physical/zz-1".
 std::string timedKey(CubeKind cube, const std::string &group);
 
+// The key of an Untimed or Learn group's tries: the group as it is on the
+// virtual cube ("whole"), "physical/" + group on a physical one.
+std::string untimedKey(CubeKind cube, const std::string &group);
+
 // The newest try kept under `key`, which is the one a solve just recorded;
 // null when there is none.
 PracticeTry *newestTry(PracticeTries &tries, const std::string &key);
@@ -95,6 +99,8 @@ PracticeTry *newestTry(PracticeTries &tries, const std::string &key);
 void dropNewestTry(PracticeTries &tries, const std::string &key);
 // Drops every timed attempt made on a cube.
 void clearTimed(PracticeTries &timed, CubeKind cube);
+// Drops every Untimed solve made on a cube (keyed by untimedKey()).
+void clearUntimed(PracticeTries &learn, CubeKind cube);
 
 // How a group's tries went.
 struct PracticeSummary {

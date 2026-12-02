@@ -26,8 +26,12 @@ class Keymap {
 public:
   // Face keys from cstimer's layout: I/K R R', D/E L L', J/F U U', S/L D D',
   // H/G F F', W/O B B'; Shift + a face key turns the wide layer (Shift+I r).
-  // U/M M' M, R/V x x', ;/A y y', P/Q z z'.
+  // U/M M' M, R/V x x', ;/A y y', P/Q z z', Y/T S S', X/. E E'.
   static Keymap defaultLayout();
+  // `saved` with each of the slice bindings of defaultLayout() added whose
+  // key (with or without Shift) is unbound in it and whose move no binding
+  // turns; an existing binding never changes.
+  static Keymap withNewDefaults(Keymap saved);
 
   std::optional<Move> lookup(const QKeyEvent *e) const;
   std::optional<Move> lookup(int key, bool shift) const;

@@ -11,15 +11,16 @@
 #include <optional>
 #include <vector>
 
-class QComboBox;
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QToolButton;
 
 namespace vcube {
 
-// F2L mode: the F2L of a method (ZZ F2L - 1 as ZZ-CT leaves it by default;
-// the whole ZZ F2L; CFOP's, without EO) in three tabs (see PracticePage).
+// F2L mode: the F2L with EO (ZZ's) or without (CFOP's, with the flipped
+// edges too), by the EO check box, in three tabs (see PracticePage). Each
+// has its own records.
 //
 //   Learn    a pair case's card, for the front slots or the back ones, set
 //            up with the other slots solved and the pair ringed. When a
@@ -31,8 +32,9 @@ namespace vcube {
 //            slot (FR or BR) and done mirrored in the other (FL or BL).
 //   Untimed  a random F2L to the end, for the pairs picked and how well
 //            they were solved: a line on each pair as it goes in, then
-//            the pair-by-pair comparison.
-//   Timed    the whole F2L, kept by method.
+//            the pair-by-pair comparison. On a physical cube, the
+//            scramble, then the cheapest ways through the pairs.
+//   Timed    the whole F2L, kept with or without EO.
 //
 // Solutions are searched for with every move the method allows (see
 // f2l.hpp) and ranked by the Alg Lab's score profile.
@@ -43,7 +45,8 @@ public:
   static constexpr std::size_t kCandidates = 8;
 
   F2LPage(AppSettings &settings, AlgLibrary &library, AlgLabStore &lab,
-          PracticeStore &store, QWidget *parent = nullptr);
+          PracticeStore &withEo, PracticeStore &withoutEo,
+          QWidget *parent = nullptr);
   ~F2LPage() override;
 
   // The cards the mode offers, also counted on Today.
@@ -98,6 +101,10 @@ protected:
   QString detail() override;
   QString hint() override;
   bool hasHints() const override { return target_.has_value(); }
+  // A physical cube's try has nothing to show but the best ways.
+  bool waitsForAnalysis() const override {
+    return !target_ && cubeKind() == CubeKind::Physical && !wholeReady();
+  }
   Alg demoAlg() override;
   QString demoText() override;
   QString task() const override;
@@ -164,9 +171,10 @@ private:
   std::shared_ptr<std::atomic<bool>> candidateStop_;
   std::map<std::string, std::vector<RankedSolution>> searched_;
 
-  QComboBox *methodBox_ = nullptr;
-  QToolButton *leaveButton_ = nullptr;
-  QWidget *leaveItem_ = nullptr;
+  // The records with and without EO (the active one is the page's data()).
+  PracticeStore &withEo_;
+  PracticeStore &withoutEo_;
+  QCheckBox *eoBox_ = nullptr;
   QWidget *chooser_ = nullptr;
   QLabel *chooserList_ = nullptr;
   QLineEdit *ownField_ = nullptr;
@@ -189,6 +197,9 @@ private:
   QString solutionsHtml(const std::vector<RankedSolution> &solutions) const;
   QString chosenHtml() const;
   QString wholeHtml() const;
+  // The cheapest ways through the pairs from the start, by the pair begun
+  // with (a solve with no pair in, as on a physical cube).
+  QString routesHtml() const;
   // The chosen solution as done from the state on the cube.
   std::optional<Alg> chosenHere(const Alg &chosen) const;
   // Choosing.

@@ -17,11 +17,10 @@ physical one. The practice modes are built around ZZ.
 | Solves | **Timed** | Timed solves with sessions, statistics, and cstimer import and export |
 | Solves | **Untimed** | Solves with no timer, with their move counts |
 | Solves | **Move Count** | Move efficiency for one step (EO to ZZ F2L, the cross, CFOP F2L) against the optimal |
-| Practice | **EO Cross** | The start of a ZZ solve, EO to EO Cross, from real scrambles: untimed against the optimal solutions (in view or planned and done blind), and timed |
-| Practice | **F2L** | Pair cases learned with spaced repetition against solutions searched for the state on the cube, and whole F2Ls untimed and timed |
-| Practice | **TSLE** | ZZ-CT's last-slot step: every good trigger for each case, learned with spaced repetition, and whole TSLEs untimed and timed |
+| Practice | **EO Cross** | The start of a ZZ solve, EO to EO Cross, from real scrambles: untimed against the optimal solutions (on the virtual cube or a physical one), planned and done blind, and timed |
+| Practice | **F2L** | Pair cases learned with spaced repetition against solutions searched for the state on the cube, and whole F2Ls untimed and timed, with EO (ZZ F2L, the default) or without (CFOP F2L) |
 
-`Ctrl+0` to `Ctrl+9` and `Ctrl+-` switch modes in that order.
+`Ctrl+0` to `Ctrl+9` switch modes in that order.
 
 In every mode:
 
@@ -29,9 +28,13 @@ In every mode:
   is drawn in 3D, as a flat Alg-Trainer-style view, or as a net.
 - Colour neutrality: pick the holds you solve in, and every scramble and
   case is set up for one of them.
-- The built-in alg sets (PLL, OLL, 2-look OLL, 2-look PLL) are case
-  definitions only. You add your own algs or make your own sets, and every
-  alg is checked against its case.
+- The built-in alg sets (OCLL, OLL and PLL) are case definitions only. You
+  add your own algs or make your own sets, and every alg is checked against
+  its case. Algs are kept as you write them: `R2` and `R2'`, `R3` and `R'`
+  solve alike but stay as typed, and the fingertricks tell them apart.
+- Alg Lab and Library plan fingertricks for both hands, with rotations,
+  wide moves and slices, and can respell an alg for them without replacing
+  yours.
 - `F1` shows the current mode's keys and `Ctrl+K` finds any command.
 - Data is saved as you go and backed up daily.
 

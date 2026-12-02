@@ -31,8 +31,8 @@ struct Section {
   std::vector<const char *> outro = {};
 };
 
-// The rows EO Cross, F2L and TSLE mode share: their tabs work the same
-// way in each.
+// The rows EO Cross and F2L mode share: their tabs work the same way in
+// each.
 #define PRACTICE_LEARN_NEW                                                     \
   {T("Learn, a new case"), T("Enter"),                                         \
    T("show its solution on the cube, which is then put back to do it")},       \
@@ -48,8 +48,11 @@ struct Section {
       {T("solving"), T("Shift+Space"),                                         \
        T("give up (Backspace instead, if Settings > Drill says so)")},         \
   {                                                                            \
-    T("solving"), T("Esc"), T("start again")                                   \
+    T("solving"), T("Esc"), T("start again (not on a physical cube)")          \
   }
+#define PRACTICE_UNTIMED_PHYSICAL                                              \
+  {T("Untimed, physical, solving"), T("Space"),                                \
+   T("the step is done: show the best solutions to compare with yours")}
 #define PRACTICE_LEARN_AFTER                                                   \
   {T("Learn or Untimed, afterwards"), T("Space"), T("next")},                  \
       {T("Learn or Untimed, afterwards"), T("Enter"),                          \
@@ -122,9 +125,9 @@ const std::vector<Section> &sections() {
        kNoMode,
        {},
        {T("Key"), T("Action")},
-       {{T("Ctrl+1 … Ctrl+9, Ctrl+-"),
+       {{T("Ctrl+1 … Ctrl+9"),
          T("Learn, Drill, Library, Alg Lab, Timed, Untimed, Move Count, EO "
-           "Cross, F2L, TSLE, in the sidebar's order (not while a solve or "
+           "Cross, F2L, in the sidebar's order (not while a solve or "
            "inspection is running)")},
         {T("Ctrl+0"), T("Today")},
         {T("Ctrl+K"), T("command list: type part of any menu command or of a "
@@ -382,9 +385,10 @@ const std::vector<Section> &sections() {
         {T("R"), T("retry the scramble (when the review offers it)")}}},
       {T("EO Cross"),
        AppMode::EoCross,
-       {T("EO Cross, F2L and TSLE share their keys. EO Cross has the "
-          "Inspection, Untimed and Timed tabs; F2L and TSLE Learn, Untimed "
-          "and Timed. Timed is timed as Drill is.")},
+       {T("EO Cross and F2L share their keys. EO Cross has the "
+          "Inspection, Untimed and Timed tabs; F2L has Learn, Untimed "
+          "and Timed. Timed is timed as Drill is. Untimed and Timed can be "
+          "on a physical cube: a scramble is shown to do on it.")},
        {T("When"), T("Key"), T("Action")},
        {{T("Inspection, before a sitting's first state"), T("Space"),
          T("show a state and start the inspection clock")},
@@ -396,6 +400,7 @@ const std::vector<Section> &sections() {
         {T("Inspection, planning or blind"), T("Esc"),
          T("the same state again, the clock too; not recorded")},
         PRACTICE_LEARN_SOLVING,
+        PRACTICE_UNTIMED_PHYSICAL,
         PRACTICE_LEARN_AFTER,
         PRACTICE_TIMED},
        {T("The list beside the cube, on the Inspection tab: your plans by "
@@ -416,6 +421,7 @@ const std::vector<Section> &sections() {
          T("leave them as they were")},
         PRACTICE_LEARN_NEW,
         PRACTICE_LEARN_SOLVING,
+        PRACTICE_UNTIMED_PHYSICAL,
         {T("Learn, solving"), T("Tab"),
          T("a hint: a move more of your solution each time (the card is "
            "then graded Again)")},
@@ -434,24 +440,6 @@ const std::vector<Section> &sections() {
           "Double-click a case to practise it, ungraded. On the Untimed tab: "
           "your untimed F2L solves, with how many, their moves lately and how "
           "much they cost over the cheapest way found.")}},
-      {T("TSLE"),
-       AppMode::Tsle,
-       {},
-       {T("When"), T("Key"), T("Action")},
-       {PRACTICE_LEARN_NEW,
-        PRACTICE_LEARN_SOLVING,
-        {T("solving"), T("Tab"),
-         T("a hint: the best step from here (a card is then graded Again)")},
-        PRACTICE_LEARN_AFTER,
-        PRACTICE_LEARN_CARDS,
-        PRACTICE_TIMED},
-       {T("The list beside the cube, on the Learn tab: the cases by steps "
-          "left (a step is a trigger, or the OCLL that ends a chain), drawn "
-          "for the front-right slot with the edge at UF. A name gives the "
-          "edge, the slot's corner place (N oriented, CW, CCW) and the twists "
-          "at URF, UFL, ULB, UBR. Double-click a case to practise it, "
-          "ungraded. On the Untimed tab: your untimed solves, with how many, "
-          "their moves lately and how far over the best way they were.")}},
       {T("Alg Lab"),
        AppMode::AlgLab,
        {T("In the Search tab the list of algs takes the arrow keys while the "
@@ -490,7 +478,7 @@ const std::vector<Section> &sections() {
           "else learn new cases. Each set has a button to review or learn "
           "it.")},
        {T("Key"), T("Action")},
-       {{T("↑ / ↓, Home / End"), T("pick a set (or F2L or TSLE's cards)")},
+       {{T("↑ / ↓, Home / End"), T("pick a set (or F2L's cards)")},
         {T("Enter"), T("open the set picked in Learn (with none picked, the "
                        "button at the top)")},
         {T("R"), T("review every set's due cases together")},
@@ -501,14 +489,15 @@ const std::vector<Section> &sections() {
 
 const char *const kTurningIntro = T(
     "The virtual cube (Learn, Drill on the virtual cube, the Solves modes' "
-    "virtual sessions, EO Cross, F2L, TSLE, Alg Lab's virtual test "
+    "virtual sessions, EO Cross, F2L, Alg Lab's virtual test "
     "sessions) "
     "is turned with cstimer's face keys. Shift and a face key turns the "
     "wide layer, e.g. Shift+I is `r` and Shift+G is `f'`. Remap them in "
     "Settings > Cube and keys: select a row and **Change** its key or move, or "
     "**Add** one. A turning key may be held with Shift but not Ctrl or "
     "Alt; the digits, arrows, function keys and the modes' own keys can't "
-    "be bound.");
+    "be bound. Y, T, X and . turn the slices S, S', E and E'; a keymap saved "
+    "before they existed gains the ones whose key and move are both free.");
 const char *const kTurningOutro =
     T("Before a solve starts, the cube only turns as a whole (rotations), so "
       "that a slip can't turn a face early.");

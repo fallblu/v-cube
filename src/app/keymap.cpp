@@ -3,9 +3,25 @@
 #include <QCoreApplication>
 #include <QKeySequence>
 
+#include <algorithm>
 #include <string>
 
 namespace vcube {
+
+namespace {
+
+// The slice keys: S and E, which the older layouts left unbound.
+const std::vector<std::pair<int, const char *>> &sliceKeys() {
+  static const std::vector<std::pair<int, const char *>> keys = {
+      {Qt::Key_Y, "S"},
+      {Qt::Key_T, "S'"},
+      {Qt::Key_X, "E"},
+      {Qt::Key_Period, "E'"},
+  };
+  return keys;
+}
+
+} // namespace
 
 Keymap Keymap::defaultLayout() {
   // Each face key turns the face; Shift + the same key turns the wide layer.
@@ -29,7 +45,26 @@ Keymap Keymap::defaultLayout() {
   for (const auto &[key, move] : others) {
     k.bindings.push_back({key, false, parseAlgOrEmpty(move).front()});
   }
+  for (const auto &[key, move] : sliceKeys()) {
+    k.bindings.push_back({key, false, parseAlgOrEmpty(move).front()});
+  }
   return k;
+}
+
+Keymap Keymap::withNewDefaults(Keymap saved) {
+  for (const auto &[key, text] : sliceKeys()) {
+    const Move move = parseAlgOrEmpty(text).front();
+    // Moves are compared as written, so S2 and a wide move are not S.
+    auto turnsMove = [&](const KeyBinding &b) {
+      return toString(b.move) == toString(move);
+    };
+    auto onKey = [&](const KeyBinding &b) { return b.key == key; };
+    if (std::ranges::none_of(saved.bindings, onKey) &&
+        std::ranges::none_of(saved.bindings, turnsMove)) {
+      saved.bindings.push_back({key, false, move});
+    }
+  }
+  return saved;
 }
 
 std::optional<Move> Keymap::lookup(int key, bool shift) const {

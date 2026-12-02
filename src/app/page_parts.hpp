@@ -178,6 +178,12 @@ enum class AskAs : std::uint8_t {
 // The same for a question with Yes and No: true for Yes.
 bool askPlain(QWidget *parent, const QString &title, const QString &text,
               AskAs as = AskAs::Question);
+// Asks whether to replace the alg `old` with `now`, which does the same
+// turns written otherwise (R2' for R2), so that a case keeps one of them:
+// true for Replace, false for Cancel. Only the user's choice replaces an
+// alg someone typed.
+bool askReplaceAlg(QWidget *parent, const QString &title, const QString &old,
+                   const QString &now);
 // `text` as a tooltip that shows it as written. A tooltip has no text
 // format to set, and takes a text that looks like HTML for HTML: such a
 // text is escaped, and any other is left as it is.

@@ -6,7 +6,9 @@
 #include "train/case_logic.hpp"
 #include "train/enum_ids.hpp"
 
+#include <QApplication>
 #include <QObject>
+#include <QPalette>
 #include <QStringList>
 
 #include <array>
@@ -20,6 +22,21 @@ constexpr auto tr = trIn<kTrContext>;
 
 } // namespace
 
+QString algHtml(const AlgView &v) {
+  QString html = qs(v.prefix).toHtmlEscaped();
+  if (!html.isEmpty()) {
+    html = "<span style='color:" +
+           QApplication::palette().color(QPalette::PlaceholderText).name() +
+           "'>" + html + "</span>";
+  }
+  return html + qs(v.rest).toHtmlEscaped();
+}
+
+QString algHtml(const ViewAlg &alg) {
+  return qs(alg.auf).toHtmlEscaped() +
+         algHtml(AlgView{{}, alg.prefix, alg.text});
+}
+
 QString movesHtml(const Alg &moves, std::optional<std::size_t> mark) {
   struct Done {
     Move move;
@@ -29,9 +46,13 @@ QString movesHtml(const Alg &moves, std::optional<std::size_t> mark) {
   for (std::size_t i = 0; i < moves.size(); ++i) {
     Move m = moves[i];
     bool marked = mark == i;
+    // Two quarter turns the same way are shown as the half turn they make,
+    // written that way: R' R' as R2'.
     if (!merged.empty() && !marked && !merged.back().marked &&
-        merged.back().move == m && m.amount != 2) {
-      merged.back().move.amount = 2;
+        merged.back().move == m && quarterTurns(m) == 1) {
+      int half = 2 * writtenTurns(m);
+      merged.back().move = {m.type, 2,
+                            static_cast<std::int16_t>(half == 2 ? 0 : half)};
     } else {
       merged.push_back({m, marked});
     }
@@ -80,7 +101,7 @@ QString viewAlgsHtml(const AlgSet &set, const CaseView &view,
   }
   bool first = true;
   for (const ViewAlg &alg : algs) {
-    QString line = qs(alg.text).toHtmlEscaped();
+    QString line = algHtml(alg);
     line = first ? "<b>" + line + "</b>" : mutedHtml(line);
     html += "<p>" + line + reachedHtml(set, alg.reducesTo) + "</p>";
     first = false;
@@ -190,7 +211,7 @@ QString linksHtml(const AlgSet &set, const std::vector<LearnLink> &links,
       line += mutedHtml(tr("no alg"));
     } else {
       const ViewAlg &alg = link.algs.front();
-      line += "<b>" + qs(alg.text).toHtmlEscaped() + "</b>";
+      line += "<b>" + algHtml(alg) + "</b>";
       if (!alg.reducesTo.empty()) {
         line += " " + mutedHtml("→ " + nameOf(alg.reducesTo));
       }

@@ -18,7 +18,8 @@ namespace vcube {
 //               then do it blind: the cube hides at the first face turn
 //               and Space shows how it went, against the optimum.
 //   Untimed     solve the step in view, then your moves against the
-//               optimum.
+//               optimum; on a physical cube, the scramble, then the
+//               optimal solutions to compare yours with.
 //   Timed       the step against the clock, kept by step.
 //
 // A step counts as done in any hold the colour neutrality allows, on

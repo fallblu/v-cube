@@ -121,6 +121,26 @@ const CaseAnalysis *LibraryEditor::analysisOf(const std::string &id) {
   return it == all.end() ? nullptr : &it->second;
 }
 
+const CaseAnalysis *
+LibraryEditor::analysisOf(const std::string &id,
+                          std::optional<std::size_t> selected) {
+  const AlgSet *s = set();
+  const AlgCase *c = s ? s->findCase(id) : nullptr;
+  const CaseGroup *g = c ? s->groupOf(id) : nullptr;
+  if (!g) {
+    return nullptr;
+  }
+  if (!selected) {
+    return analysisOf(id);
+  }
+  if (!selected_ || selected_->setId != s->id || selected_->caseId != id ||
+      selected_->alg != *selected) {
+    selected_ =
+        Selected{s->id, id, *selected, analyzeCase(*s, *g, *c, selected)};
+  }
+  return &selected_->analysis;
+}
+
 int LibraryEditor::failingIn(const AlgSet &s) {
   int failing = 0;
   for (const auto &[id, a] : analysisFor(s)) {
@@ -294,6 +314,7 @@ void LibraryEditor::applyEdit(Edit &edit, Step step, const QString &text) {
 
 void LibraryEditor::changed(Change change) {
   AlgSet *s = library_.find(change.setId);
+  selected_.reset();
   if (change.reload || !change.cases) {
     analysis_.erase(change.setId);
   } else if (auto it = analysis_.find(change.setId);

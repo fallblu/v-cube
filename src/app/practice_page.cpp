@@ -15,7 +15,6 @@
 #include <QComboBox>
 #include <QKeyEvent>
 #include <QLabel>
-#include <QMenu>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
@@ -23,7 +22,6 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTextDocumentFragment>
-#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -51,7 +49,7 @@ int PracticePage::tabIndex(Tab t) const {
 
 PracticePage::PracticePage(AppSettings &settings, PracticeStore &store,
                            QWidget *parent)
-    : ModePage(parent), settings_(settings), store_(store), rng_(makeRng()) {}
+    : ModePage(parent), settings_(settings), store_(&store), rng_(makeRng()) {}
 
 PracticePage::~PracticePage() = default;
 
@@ -183,7 +181,7 @@ void PracticePage::build() {
 }
 
 void PracticePage::buildSide() {
-  list_ = new PracticeList(store_.data, settings_, this);
+  list_ = new PracticeList(store_->data, settings_, this);
   list_->setBusyCheck([this] { return isBusy(); });
   connect(list_, &PracticeList::activated, this,
           [this](const std::string &key, bool card) {
@@ -233,8 +231,8 @@ void PracticePage::showBar() {
     cubeBox_->setCurrentIndex(physical_ ? 1 : 0);
     tabs_->setCurrentIndex(tabIndex(tab_));
   }
-  cubeItem_->setVisible(tab_ == Tab::Timed);
-  viewItem_->setVisible(tab_ == Tab::Learn || !physical_);
+  cubeItem_->setVisible(tab_ == Tab::Timed || tab_ == Tab::Untimed);
+  viewItem_->setVisible(cubeKind() == CubeKind::Virtual);
   showOptions();
   showCubeKind();
 }
@@ -365,73 +363,17 @@ QString PracticePage::playLink(const Alg &alg, const QString &text) {
            text);
 }
 
-PracticePage::Slots PracticePage::loadSlots(const char *name) const {
-  const QStringList names =
-      saved::practice(modeId(), name, QStringList{"FR", "FL"})
-          .get()
-          .toStringList();
-  Slots picked{};
-  for (Slot s : kF2LSlots) {
-    picked[static_cast<std::size_t>(s)] = names.contains(slotText(s));
+void PracticePage::useStore(PracticeStore &store) {
+  store_ = &store;
+  undo_ = {}; // its grades were in the other store
+  lastCard_.clear();
+  if (list_) {
+    list_->setData(store.data);
   }
-  if (std::ranges::none_of(picked, std::identity{})) {
-    picked = {true, true, false, false};
-  }
-  return picked;
-}
-
-void PracticePage::saveSlots(const char *name, const Slots &picked) const {
-  QStringList names;
-  for (Slot s : kF2LSlots) {
-    if (picked[static_cast<std::size_t>(s)]) {
-      names << slotText(s);
-    }
-  }
-  saved::practice(modeId(), name).set(names);
-}
-
-QWidget *
-PracticePage::addSlotPicker(OptionBar *bar, QToolButton *&button,
-                            const Slots &current,
-                            const std::function<void(const Slots &)> &chosen) {
-  button = new QToolButton(bar);
-  button->setFocusPolicy(Qt::NoFocus);
-  button->setPopupMode(QToolButton::InstantPopup);
-  auto *menu = new QMenu(button);
-  for (Slot s : kF2LSlots) {
-    QAction *a = menu->addAction(slotText(s));
-    a->setCheckable(true);
-    a->setData(static_cast<int>(s));
-    connect(a, &QAction::toggled, this,
-            [shown = button, &current, chosen, s](bool on) {
-              Slots picked = current;
-              picked[static_cast<std::size_t>(s)] = on;
-              if (std::ranges::none_of(picked, std::identity{})) {
-                showSlots(shown, current); // one slot at least
-                return;
-              }
-              chosen(picked);
-            });
-  }
-  button->setMenu(menu);
-  return bar->addPicker(tr("Last slot:"), button);
-}
-
-void PracticePage::showSlots(QToolButton *button, const Slots &picked) {
-  QStringList names;
-  for (QAction *a : button->menu()->actions()) {
-    QSignalBlocker block(a);
-    bool on = picked[static_cast<std::size_t>(a->data().toInt())];
-    a->setChecked(on);
-    if (on) {
-      names << a->text();
-    }
-  }
-  button->setText(names.join(" / "));
 }
 
 void PracticePage::save() {
-  saveInBackground(store_, this, [this](const QString &error) {
+  saveInBackground(*store_, this, [this](const QString &error) {
     emit message(
         tr("Could not save your %1 progress: %2").arg(stepName(), error));
   });
@@ -505,12 +447,15 @@ void PracticePage::nextLearn(LearnAhead ahead) {
     begin(*s);
     phase_ = Phase::Solving;
     cubeChanged();
+    if (cubeKind() == CubeKind::Physical) {
+      requestScramble();
+    }
     showAll();
     return;
   }
   const std::vector<std::string> pool = cardPool();
   const std::int64_t now = unixNow();
-  if (queueUnstarted(pool, store_.data.cards, now, settings_.srs)) {
+  if (queueUnstarted(pool, store_->data.cards, now, settings_.srs)) {
     save();
   }
   LearnPickOptions options;
@@ -518,7 +463,7 @@ void PracticePage::nextLearn(LearnAhead ahead) {
   options.rng = &rng_;
   options.dayEnd = localDayEnd();
   options.early = ahead == LearnAhead::Early;
-  LearnPick pick = pickLearnCase(pool, store_.data.cards, now, localDayStart(),
+  LearnPick pick = pickLearnCase(pool, store_->data.cards, now, localDayStart(),
                                  settings_.srs, options);
   if (!pick.caseId) {
     QString why;
@@ -573,7 +518,7 @@ void PracticePage::undoLast() {
     emit message(tr("Nothing to take back"));
     return;
   }
-  takeBack(store_.data.cards, *u);
+  takeBack(store_->data.cards, *u);
   save();
   refreshList();
   emit message(tr("Took back the grade of %1")
@@ -665,10 +610,14 @@ void PracticePage::nextTimed() {
   display_->showTime(0);
   cubeChanged();
   if (physical_) {
-    // setFuture() drops the result of a request still on its way.
-    scrambles_.setFuture(generateScramble(item_.scrambleState, item_.hold));
+    requestScramble();
   }
   showAll();
+}
+
+void PracticePage::requestScramble() {
+  // setFuture() drops the result of a request still on its way.
+  scrambles_.setFuture(generateScramble(item_.scrambleState, item_.hold));
 }
 
 void PracticePage::sameAgain() {
@@ -720,9 +669,12 @@ void PracticePage::showHidden(bool hidden) {
 void PracticePage::showCubeKind() {
   // A physical attempt shows its scramble; the cube comes back with the
   // result, to play the best solution on.
-  const bool scramble = tab_ == Tab::Timed && physical_;
-  const bool revealed = flow_.phase() == DrillFlow::Phase::Revealed;
-  scrambleLabel_->setVisible(scramble && item_.id != 0);
+  const bool scramble = cubeKind() == CubeKind::Physical;
+  const bool revealed = tab_ == Tab::Timed
+                            ? flow_.phase() == DrillFlow::Phase::Revealed
+                            : phase_ == Phase::Done || phase_ == Phase::Idle;
+  scrambleLabel_->setVisible(scramble && item_.id != 0 &&
+                             (tab_ == Tab::Timed || phase_ != Phase::Idle));
   cubeStack_->setVisible(!scramble || revealed);
   display_->setVisible(
       (tab_ == Tab::Timed && flow_.phase() != DrillFlow::Phase::NoCase) ||
@@ -730,7 +682,7 @@ void PracticePage::showCubeKind() {
 }
 
 void PracticePage::scrambleReady() {
-  if (tab_ != Tab::Timed || !physical_ || item_.id == 0) {
+  if (cubeKind() != CubeKind::Physical || item_.id == 0) {
     return;
   }
   item_.scramble = scrambles_.result().text;
@@ -769,7 +721,9 @@ PracticeFlow::State PracticePage::flowState() {
           .graded = item_.graded && item_.grade.has_value(),
           .chooser = choicePanel() && !item_.card.empty(),
           .recorded = item_.recorded && item_.card.empty(),
-          .shiftSpaceGivesUp = settings_.drill.shiftSpaceGivesUp};
+          .shiftSpaceGivesUp = settings_.drill.shiftSpaceGivesUp,
+          .physical = tab_ == Tab::Untimed && cubeKind() == CubeKind::Physical,
+          .scrambleShown = !item_.scramble.isEmpty()};
 }
 
 bool PracticePage::perform(const PracticeFlow::Step &step, QKeyEvent *e) {
@@ -811,6 +765,9 @@ bool PracticePage::perform(const PracticeFlow::Step &step, QKeyEvent *e) {
   case A::Reveal:
     showHidden(false);
     finishLearn(step.gaveUp ? Try::GaveUp : Try::Finished);
+    break;
+  case A::EndAttempt:
+    finishLearn(Try::Finished);
     break;
   case A::GiveUp:
     showHidden(false);
@@ -920,6 +877,9 @@ void PracticePage::finishLearn(Try how) {
   }
   item_.gaveUp = gaveUp;
   phase_ = Phase::Done;
+  // A physical cube's try has nothing on the screen to judge: the best
+  // solutions are what it is compared with, so they are shown at once.
+  detailOpen_ = cubeKind() == CubeKind::Physical;
   if (waitsForAnalysis()) {
     waiting_ = true;
     showAll();
@@ -934,7 +894,7 @@ void PracticePage::conclude() {
   if (!item_.retry && !item_.recorded) {
     const std::int64_t now = unixNow();
     if (item_.graded) {
-      CaseProgress &p = store_.data.cards[item_.card];
+      CaseProgress &p = store_->data.cards[item_.card];
       item_.cardBefore = p.card;
       const Grade g = practiceGrade({.solvedWell = item_.outcome->result.good,
                                      .hinted = item_.hint,
@@ -959,9 +919,9 @@ void PracticePage::conclude() {
         t.inspectMs = item_.inspectMs;
         const std::int64_t limit = inspectionLimitMs();
         t.over = limit > 0 && item_.inspectMs > limit;
-        store_.data.addInspection(item_.group, t);
+        store_->data.addInspection(item_.group, t);
       } else {
-        store_.data.addLearn(item_.group, t);
+        store_->data.addLearn(item_.group, t);
       }
       item_.recorded = true;
     }
@@ -975,7 +935,7 @@ void PracticePage::conclude() {
 
 void PracticePage::introduced() {
   endDemo();
-  CaseProgress &p = store_.data.cards[item_.card];
+  CaseProgress &p = store_->data.cards[item_.card];
   const std::int64_t now = unixNow();
   undo_.push({.setId = modeId().toStdString(),
               .caseId = item_.card,
@@ -995,7 +955,7 @@ void PracticePage::introduced() {
 }
 
 void PracticePage::regrade(Grade g) {
-  CaseProgress &p = store_.data.cards[item_.card];
+  CaseProgress &p = store_->data.cards[item_.card];
   p.card = item_.cardBefore;
   review(p.card, g, unixNow(), settings_.srs, &rng_);
   if (!p.attempts.empty()) {
@@ -1104,7 +1064,7 @@ void PracticePage::timedFinish(std::int64_t ms, DrillFlow::Result result) {
   const std::string key = timedGroupKey();
   std::optional<std::int64_t> bestBefore;
   item_.meanBefore.reset();
-  if (auto it = store_.data.timed.find(key); it != store_.data.timed.end()) {
+  if (auto it = store_->data.timed.find(key); it != store_->data.timed.end()) {
     const PracticeSummary before = summarize(it->second);
     bestBefore = before.bestMs;
     item_.meanBefore = before.meanMs;
@@ -1119,7 +1079,7 @@ void PracticePage::timedFinish(std::int64_t ms, DrillFlow::Result result) {
     t.best = item_.outcome->result.bestMoves;
     t.extra = item_.outcome->result.extra;
     t.dnf = failed;
-    store_.data.addTimed(key, t);
+    store_->data.addTimed(key, t);
     item_.recorded = true;
     save();
     refreshList();
@@ -1134,7 +1094,7 @@ void PracticePage::timedToggleWrong() {
   if (!item_.recorded || !flow_.setWrong(!flow_.failed())) {
     return;
   }
-  if (PracticeTry *t = newestTry(store_.data.timed, timedGroupKey())) {
+  if (PracticeTry *t = newestTry(store_->data.timed, timedGroupKey())) {
     t->dnf = flow_.failed();
   }
   item_.gaveUp = flow_.failed();
@@ -1146,7 +1106,7 @@ void PracticePage::timedToggleWrong() {
 
 void PracticePage::timedDelete() {
   if (item_.recorded) {
-    dropNewestTry(store_.data.timed, timedGroupKey());
+    dropNewestTry(store_->data.timed, timedGroupKey());
     item_.recorded = false;
     save();
     refreshList();
@@ -1170,7 +1130,7 @@ void PracticePage::deleteLearnTry() {
   if (!item_.recorded || !item_.card.empty()) {
     return;
   }
-  dropNewestTry(tabTries(store_.data, tab_), item_.group);
+  dropNewestTry(tabTries(store_->data, tab_), item_.group);
   item_.recorded = false;
   save();
   refreshList();
@@ -1226,7 +1186,7 @@ void PracticePage::analysisArrived(int id) {
   item_.outcome = judge();
   if (item_.recorded && item_.card.empty()) {
     PracticeTry *t =
-        newestTry(tabTries(store_.data, tab_),
+        newestTry(tabTries(store_->data, tab_),
                   tab_ == Tab::Timed ? timedGroupKey() : item_.group);
     if (t && (before.result.extra != item_.outcome->result.extra ||
               before.result.bestMoves != item_.outcome->result.bestMoves)) {
@@ -1344,8 +1304,8 @@ QString PracticePage::gradeLine() const {
   if (!item_.graded || !item_.grade) {
     return {};
   }
-  auto it = store_.data.cards.find(item_.card);
-  if (it == store_.data.cards.end()) {
+  auto it = store_->data.cards.find(item_.card);
+  if (it == store_->data.cards.end()) {
     return {};
   }
   return vcube::gradeLine(*item_.grade, it->second.card.due, unixNow(),

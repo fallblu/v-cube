@@ -14,9 +14,9 @@ using namespace vcube::testing;
 
 namespace {
 
-F2LConfig configOf(F2LMethod m) {
+F2LConfig configOf(bool eo) {
   F2LConfig c;
-  applyMethod(c, m);
+  c.eo = eo;
   return c;
 }
 
@@ -50,34 +50,28 @@ TEST_CASE("pair cases are counted and keyed", "[f2l]") {
   CHECK(slotSeenFrom(Slot::FR, Slot::BR) == Slot::BR);
 }
 
-TEST_CASE("the methods' F2L is done as they define it", "[f2l]") {
-  F2LConfig ct = configOf(F2LMethod::ZZMinus1);
-  CHECK(ct.eo);
-  CHECK(methodOf(ct) == F2LMethod::ZZMinus1);
-  CHECK(f2lDone(CubieCube{}, ct));
-  CHECK(f2lDone(cubieOf(parseAlgOrEmpty("R U R' U'")), ct));     // FR left
-  CHECK(f2lDone(cubieOf(parseAlgOrEmpty("L' U' L")), ct));       // FL left
-  CHECK_FALSE(f2lDone(cubieOf(parseAlgOrEmpty("R' U' R")), ct)); // BR open
-  CHECK(pairsLeft(cubieOf(parseAlgOrEmpty("R' U' R")), ct) == 1);
-  CHECK(pairsLeft(cubieOf(parseAlgOrEmpty("R U R' L' U L")), ct) == 1);
-  F2LConfig op = configOf(F2LMethod::ZZ);
-  CHECK_FALSE(f2lDone(cubieOf(parseAlgOrEmpty("R U R' U'")), op));
+TEST_CASE("F2L is done only with all four slots", "[f2l]") {
+  F2LConfig zz; // eo on by default
+  CHECK(zz.eo);
+  CubieCube c = cubieOf(parseAlgOrEmpty("R U R'")); // one slot out
+  CHECK_FALSE(f2lDone(c, zz));
+  CHECK(pairsLeft(c, zz) == 1);
+  CHECK(f2lDone(CubieCube{}, zz));
+  CHECK(f2lGroupId(zz) == "zz");
+  CHECK(f2lName(zz) == "ZZ F2L");
+  F2LConfig cfop = configOf(false);
+  CHECK(f2lGroupId(cfop) == "cfop");
+  CHECK(f2lName(cfop) == "CFOP F2L");
   // EO must hold with EO on, and needn't without.
   CubieCube flipped = cubieOf(parseAlgOrEmpty("F R U R' U' F'"));
-  CHECK_FALSE(f2lDone(flipped, op));
-  CHECK(f2lDone(flipped, configOf(F2LMethod::CFOP)));
-
-  for (int m = 0; m < kF2LMethods; ++m) {
-    auto method = static_cast<F2LMethod>(m);
-    CHECK(methodFromId(methodId(method)) == method);
-    CHECK(methodOf(configOf(method)) == method);
-  }
+  CHECK_FALSE(f2lDone(flipped, zz));
+  CHECK(f2lDone(flipped, cfop));
 }
 
 TEST_CASE("pair solutions solve the pair and keep the rest", "[f2l]") {
   Rng rng(7);
-  for (int m = 0; m < kF2LMethods; ++m) {
-    F2LConfig config = configOf(static_cast<F2LMethod>(m));
+  for (bool eo : {true, false}) {
+    F2LConfig config = configOf(eo);
     for (int i = 0; i < 6; ++i) {
       // One to four slots open, the last of them the pair to solve.
       std::vector<Slot> open(kF2LSlots.begin(), kF2LSlots.begin() + 1 + i % 4);
@@ -157,25 +151,33 @@ TEST_CASE("cards are set up for their side's slots", "[f2l]") {
       CHECK(pairCardOf(*own, sideSlot(side)) == card);
       CHECK(f2lBase(*own, config));
       // Practised in either of the side's slots, the others solved but
-      // for the pieces' own and (perhaps) the last slot.
-      for (bool leaveOpen : {false, true}) {
-        std::optional<PairSetup> setup =
-            cardSetup(card, config, leaveOpen, rng);
-        REQUIRE(setup);
-        CHECK(sideOf(setup->target) == side);
-        CHECK(pairCardOf(setup->state, setup->target) == card);
-        const std::size_t open = unsolvedSlots(setup->state).size();
-        const std::size_t needed =
-            1 + (pc.cornerSlot() && *pc.cornerSlot() != Slot::FR ? 1 : 0) +
-            (pc.edgeSlot() && *pc.edgeSlot() != Slot::FR &&
-                     pc.edgeSlot() != pc.cornerSlot()
-                 ? 1
-                 : 0);
-        CHECK(open >= needed);
-        CHECK(open <= needed + (leaveOpen ? 1 : 0));
-      }
+      // for the pieces' own.
+      std::optional<PairSetup> setup = cardSetup(card, config, rng);
+      REQUIRE(setup);
+      CHECK(sideOf(setup->target) == side);
+      CHECK(pairCardOf(setup->state, setup->target) == card);
+      const std::size_t open = unsolvedSlots(setup->state).size();
+      const std::size_t needed =
+          1 + (pc.cornerSlot() && *pc.cornerSlot() != Slot::FR ? 1 : 0) +
+          (pc.edgeSlot() && *pc.edgeSlot() != Slot::FR &&
+                   pc.edgeSlot() != pc.cornerSlot()
+               ? 1
+               : 0);
+      CHECK(open == needed);
     }
   }
+}
+
+TEST_CASE("a plainly typed half turn matches in the mirrored slot", "[f2l]") {
+  const PairSide side = PairSide::Front;
+  const Slot mirrored = sideSlot(side) == Slot::FR ? Slot::FL : Slot::FR;
+  const std::vector<Alg> chosen{parseAlgOrEmpty("R U2 R'")};
+  // Mirrored, L' U2 L is R U2' R': the same turns as the chosen alg.
+  CHECK(matchChosen(parseAlgOrEmpty("L' U2 L"), side, mirrored, chosen) == 0u);
+  CHECK(matchChosen(parseAlgOrEmpty("R U2' R'"), side, sideSlot(side),
+                    chosen) == 0u);
+  CHECK(comparableSolution(parseAlgOrEmpty("M2 U")) ==
+        comparableSolution(parseAlgOrEmpty("R2 L2 x2 U")));
 }
 
 TEST_CASE("a chosen solution is known done in either slot", "[f2l]") {
@@ -194,7 +196,7 @@ TEST_CASE("a chosen solution is known done in either slot", "[f2l]") {
       REQUIRE(a.found());
       const std::vector<Alg> chosen{a.solutions.front().alg};
       for (int n = 0; n < 4; ++n) {
-        std::optional<PairSetup> setup = cardSetup(card, config, false, rng);
+        std::optional<PairSetup> setup = cardSetup(card, config, rng);
         REQUIRE(setup);
         // Done as it solves the state there: mirrored for the side's other
         // slot, from the U turn the state needs.
@@ -241,6 +243,27 @@ TEST_CASE("a chosen solution is known done in either slot", "[f2l]") {
     }
   }
   CHECK(checked > 0);
+}
+
+TEST_CASE("the reference alg is one solution however it is spelled", "[f2l]") {
+  AlgSet set = pairSet();
+  REQUIRE(set.groups[0].cases[2].id == "FR-3");
+  set.groups[0].cases[2].algs = {"R U2' R' U R U' R'"};
+  const Alg plain = parseAlgOrEmpty(kFrAlgs[2]);
+  AnalysisOptions options = optionsFor(F2LConfig{});
+  options.reference = std::make_shared<const AlgSet>(set);
+  PairAnalysis a =
+      analysePair(after(CubieCube{}, invert(plain)), Slot::FR, options);
+  REQUIRE(a.found());
+  auto same = [&plain](const RankedSolution &r) {
+    return sameTurns(r.alg, plain);
+  };
+  CHECK(std::count_if(a.solutions.begin(), a.solutions.end(), same) == 1);
+  auto marked =
+      std::find_if(a.solutions.begin(), a.solutions.end(),
+                   [](const RankedSolution &r) { return !r.setCase.empty(); });
+  REQUIRE(marked != a.solutions.end());
+  CHECK(same(*marked));
 }
 
 TEST_CASE("a pair is known solved with the U turn it needs", "[f2l]") {
@@ -297,8 +320,8 @@ TEST_CASE("the flat view's blind spots", "[f2l]") {
 
 TEST_CASE("pairs are ranked by the cheapest way on", "[f2l]") {
   Rng rng(3);
-  for (F2LMethod m : {F2LMethod::ZZMinus1, F2LMethod::ZZ}) {
-    F2LConfig config = configOf(m);
+  for (bool eo : {true, false}) {
+    F2LConfig config = configOf(eo);
     AnalysisOptions options = optionsFor(config);
     for (int i = 0; i < 3; ++i) {
       CubieCube state = randomFullState(config, rng);
@@ -330,7 +353,7 @@ TEST_CASE("pairs are ranked by the cheapest way on", "[f2l]") {
 }
 
 TEST_CASE("a solve is split into its pairs", "[f2l]") {
-  F2LConfig config = configOf(F2LMethod::ZZ);
+  F2LConfig config = configOf(true);
   // The rotation is followed: after y the front-right slot is solved as
   // the front-left one would be.
   Alg moves = parseAlgOrEmpty("L' U' L U y F U F'");

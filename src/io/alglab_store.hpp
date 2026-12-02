@@ -81,6 +81,9 @@ public:
                                 std::optional<std::size_t> except = {}) const;
   // The profile with this name, else the first.
   const ErgoProfile &profile(std::string_view name) const;
+  // Whether the last load left an edited copy of a built-in profile as it
+  // was while upgrading an older file.
+  bool keptEditedProfiles() const { return keptEditedProfiles_; }
 
   std::vector<MoveSetPreset> &moveSets() { return moveSets_; }
   const std::vector<MoveSetPreset> &moveSets() const { return moveSets_; }
@@ -97,6 +100,7 @@ private:
   std::vector<LabAttempt> attempts_;
   std::vector<ErgoProfile> profiles_;
   std::vector<MoveSetPreset> moveSets_;
+  bool keptEditedProfiles_ = false;
   // Where each case's candidates are in candidates_, and the algs of each
   // entry there, so that adding the results of a search one by one
   // doesn't look through every case and candidate each time.
@@ -115,7 +119,7 @@ private:
 // A session id: 12 hex digits, random.
 std::string newLabSessionId();
 
-// {"format": "v-cube.alglab", "version": 2, "current": 0,
+// {"format": "v-cube.alglab", "version": 3, "current": 0,
 //  "sessions": [{"id": "3fa2...", "name": ..., "cube": "physical",
 //    "order": "interleaved", "reps": 12, "warmup": 1, "trim": 0,
 //    "randomAuf": false, "entries": [{"case": "set:pll/T", "alg": ...}]}],
@@ -142,6 +146,9 @@ std::string newLabSessionId();
 // dropped. A version 1 file (before grip profiles) with no grip profile
 // gets the built-in one first.
 QJsonObject algLabToJson(const AlgLabData &d);
-AlgLabData algLabFromJson(const QJsonObject &o);
+// A file of an older version has its untouched built-in profiles replaced
+// by the new ones (see upgradeBuiltinProfiles); `keptEdited`, if given, is
+// set to whether an edited copy of one was kept.
+AlgLabData algLabFromJson(const QJsonObject &o, bool *keptEdited = nullptr);
 
 } // namespace vcube

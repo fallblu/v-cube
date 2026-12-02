@@ -31,15 +31,14 @@ class QLabel;
 class QScrollArea;
 class QStackedWidget;
 class QTabBar;
-class QToolButton;
 
 namespace vcube {
 
-// What EO Cross, F2L and TSLE mode share: a step of the solve practised in
+// What EO Cross and F2L mode share: a step of the solve practised in
 // three tabs that work the same way in each mode.
 //
-//   Learn       (F2L, TSLE) untimed, on the virtual cube: one unit of the
-//               step (an F2L pair, a TSLE trigger) at a time, as cards.
+//   Learn       (F2L) untimed, on the virtual cube: one unit of the
+//               step (an F2L pair) at a time, as cards.
 //               Cards come in a few a day, a new one is shown before it is
 //               tried, and each try grades its card (Good when solved
 //               unaided and well, Again after a hint, giving up or a poor
@@ -50,8 +49,10 @@ namespace vcube {
 //               (rotations only), the cube hides at the first face turn,
 //               and Space shows how it went. The first state of a sitting
 //               waits for Space, as nothing timed starts by itself.
-//   Untimed     the whole step on the virtual cube, for efficiency: a line
-//               on each unit as it is done, then the verdict.
+//   Untimed     the whole step, for efficiency: on the virtual cube a line
+//               on each unit as it is done, then the verdict; on a
+//               physical cube a scramble is shown, Space says the step is
+//               done, and the best solutions are shown to compare with.
 //   Timed       the whole step against the clock, exactly as Drill times a
 //               case: on the virtual cube a tap of Space arms the timer,
 //               the first face turn starts it and it stops when the step
@@ -98,9 +99,12 @@ public:
   DrillFlow::Phase timedPhase() const { return flow_.phase(); }
   // The mode's tabs, in order.
   virtual std::vector<Tab> tabs() const = 0;
-  // Timed's cube.
+  // The cube of the tab: Timed and Untimed may be on a physical cube,
+  // Learn and Inspection are on the virtual one.
   CubeKind cubeKind() const {
-    return physical_ ? CubeKind::Physical : CubeKind::Virtual;
+    return physical_ && (tab_ == Tab::Timed || tab_ == Tab::Untimed)
+               ? CubeKind::Physical
+               : CubeKind::Virtual;
   }
   void setPhysical(bool on);
   const FaceletCube &cube() const { return cube_; }
@@ -131,7 +135,7 @@ public:
   QString scrambleText() const { return item_.scramble; }
   // The mode's solutions for the state are worked out.
   virtual bool analysisReady() const { return true; }
-  const PracticeData &data() const { return store_.data; }
+  const PracticeData &data() const { return store_->data; }
   // The Learn tab's cards (where Today sends).
   void showCards();
   // Sets a card's case up to practise, not graded.
@@ -146,7 +150,7 @@ protected:
 
   // --- what a mode provides --------------------------------------------------
 
-  // "eocross", "f2l", "tsle": names its saved choices and its cube view.
+  // "eocross", "f2l": names its saved choices and its cube view.
   virtual QString modeId() const = 0;
   // "F2L", as in "Whole F2L".
   virtual QString stepName() const = 0;
@@ -277,7 +281,7 @@ protected:
   AppSettings &settings() { return settings_; }
   const AppSettings &settings() const { return settings_; }
   Rng &rng() { return rng_; }
-  PracticeData &editData() { return store_.data; }
+  PracticeData &editData() { return store_->data; }
   CubeView *cubeView() const { return cubeView_; }
   // The item is a solve whose outcome is up (either tab).
   bool finished() const;
@@ -292,29 +296,19 @@ protected:
   void chooseAgain();
   void showChoosing();
   void save();
+  // Keeps the mode's data in another store from now on (F2L's, with or
+  // without EO); the page fills its list again.
+  void useStore(PracticeStore &store);
   void fillList();
   void refreshList();
   // The colour of text that matters less.
   QString mutedColour() const;
   // The link that plays `alg` from the start when clicked in the detail.
   static QString playLink(const Alg &alg, const QString &text);
-  // The last slots a mode leaves (F2L's, TSLE's): kept as `name`, FR and FL
-  // at first (and when none is kept).
-  using Slots = std::array<bool, kSlots>;
-  Slots loadSlots(const char *name) const;
-  void saveSlots(const char *name, const Slots &picked) const;
-  // The "Last slot:" picker of the slots `current`, made as `button`: a
-  // slot ticked or unticked calls `chosen` with them as they would be, one
-  // slot at least.
-  QWidget *addSlotPicker(OptionBar *bar, QToolButton *&button,
-                         const Slots &current,
-                         const std::function<void(const Slots &)> &chosen);
-  // Ticks the slots on the picker and names them on its button.
-  static void showSlots(QToolButton *button, const Slots &picked);
 
 private:
   AppSettings &settings_;
-  PracticeStore &store_;
+  PracticeStore *store_;
   Rng rng_;
   Tab tab_ = Tab::Learn;
   bool physical_ = false;
@@ -392,6 +386,8 @@ private:
   void showCubeKind();
   void applyTurn(Move m);
   void showHidden(bool hidden);
+  // A physical cube's scramble for the item, worked out in the background.
+  void requestScramble();
   void scrambleReady();
 
   // --- the tabs that aren't timed

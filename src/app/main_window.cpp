@@ -21,7 +21,6 @@
 #include "app/text_style.hpp"
 #include "app/timer_page.hpp"
 #include "app/today_page.hpp"
-#include "app/tsle_page.hpp"
 #include "app/ui_state.hpp"
 #include "app/ui_text.hpp"
 #include "app/untimed_page.hpp"
@@ -361,12 +360,8 @@ MainWindow::MainWindow(AppSettings &settings, QString dataDir, QWidget *parent)
   auto *algLab = add(AppMode::AlgLab, new AlgLabPage(settings_, data_.library,
                                                      data_.lab, stack_));
   auto *f2l = add(AppMode::F2L, new F2LPage(settings_, data_.library, data_.lab,
-                                            data_.f2l, stack_));
-  auto *tsle = add(AppMode::Tsle, new TslePage(settings_, data_.tsle, stack_));
-  todayPage_ = add(AppMode::Today,
-                   new TodayPage(
-                       settings_, data_, [f2l] { return f2l->cardPool(); },
-                       [tsle] { return tsle->cardPool(); }, stack_));
+                                            data_.f2l, data_.f2lNoEo, stack_));
+  todayPage_ = add(AppMode::Today, new TodayPage(settings_, data_, stack_));
   Q_ASSERT(std::ranges::none_of(pages_, [](ModePage *p) { return !p; }));
   for (ModePage *page : pages_) {
     stack_->addWidget(page);
@@ -400,12 +395,15 @@ MainWindow::MainWindow(AppSettings &settings, QString dataDir, QWidget *parent)
   connect(todayPage_, &TodayPage::learnSetRequested, this,
           &MainWindow::learnSet);
   connect(todayPage_, &TodayPage::practiceRequested, this,
-          [this, f2l, tsle](AppMode::Id mode) {
-            PracticePage *page = mode == AppMode::F2L
-                                     ? static_cast<PracticePage *>(f2l)
-                                     : static_cast<PracticePage *>(tsle);
+          [this, f2l](AppMode::Id mode, bool eo) {
             if (setMode(mode)) {
-              page->showCards();
+              // The row's store: F2L's EO setting switched to it first.
+              if (f2l->config().eo != eo) {
+                F2LConfig config = f2l->config();
+                config.eo = eo;
+                f2l->setConfig(config);
+              }
+              f2l->showCards();
             }
           });
   for (CasePage *page :

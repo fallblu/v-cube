@@ -266,7 +266,7 @@ another branch) or from the Actions tab.
 | Directory | Contents |
 | --- | --- |
 | `src/cube` | The cube engine, with no Qt: notation parser, facelet and cubie models, Kociemba's two-phase solver, random-state and subset scramblers, holds. |
-| `src/train` | Training logic, with no Qt: alg sets and alg-to-case matching, the SRS scheduler, the flows of Learn, Drill and the solve modes as state machines, the EO Cross, F2L and TSLE engines, step solvers (IDA*), the alg generator, ergonomic scoring, statistics and solve review. |
+| `src/train` | Training logic, with no Qt: alg sets and alg-to-case matching, the SRS scheduler, the flows of Learn, Drill and the solve modes as state machines, the EO Cross and F2L engines, step solvers (IDA*), the alg generator, ergonomic and fingertrick scoring, respelling algs for the hands, statistics and solve review. |
 | `src/io` | Storage on Qt Core: the data file format, alg sets and progress, each mode's files, cstimer conversion, backups and export. |
 | `src/app` | The Qt Widgets UI: `vcube_gui` (everything but `main`) and `main.cpp`. |
 | `tests` | The Catch2 unit tests and the GUI test. |

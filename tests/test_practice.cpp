@@ -3,7 +3,6 @@
 #include "train/f2l.hpp"
 #include "train/practice.hpp"
 #include "train/practice_flow.hpp"
-#include "train/tsle.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -132,18 +131,33 @@ TEST_CASE("timed attempts are cleared a cube at a time", "[practice]") {
   CHECK(d.timed.empty());
 }
 
+TEST_CASE("untimed solves are cleared a cube at a time", "[practice]") {
+  PracticeData d;
+  d.addLearn(untimedKey(CubeKind::Virtual, "eocross"), timedTry(1, 0));
+  d.addLearn(untimedKey(CubeKind::Virtual, "eo"), timedTry(2, 0));
+  d.addLearn(untimedKey(CubeKind::Physical, "eocross"), timedTry(3, 0));
+  clearUntimed(d.learn, CubeKind::Physical);
+  REQUIRE(d.learn.size() == 2);
+  CHECK(d.learn.contains("eocross"));
+  CHECK(d.learn.contains("eo"));
+  d.addLearn(untimedKey(CubeKind::Physical, "eocross"), timedTry(4, 0));
+  clearUntimed(d.learn, CubeKind::Virtual);
+  REQUIRE(d.learn.size() == 1);
+  CHECK(d.learn.contains("physical/eocross"));
+}
+
 TEST_CASE("cards come in by themselves, a few a day", "[practice]") {
   SrsConfig config;
   config.newPerDay = 2;
   config.maxLearning = 0;
-  const std::vector<std::string> pool = tsleCardPool();
-  REQUIRE(pool.size() == 97);
+  const std::vector<std::string> pool = pairCardPool(Edges::Oriented);
+  REQUIRE(pool.size() == 166);
   const std::int64_t now = 1'800'000'000, dayStart = now - 100,
                      dayEnd = dayStart + kSecondsPerDay;
   SetProgress cards;
   PracticeWaiting w =
       practiceWaiting(pool, cards, now, dayStart, dayEnd, config);
-  CHECK(w.total == 97);
+  CHECK(w.total == 166);
   CHECK(w.started == 0);
   CHECK(w.due == 0);
   CHECK(w.newLeft == 2);
@@ -173,15 +187,6 @@ TEST_CASE("cards come in by themselves, a few a day", "[practice]") {
 }
 
 TEST_CASE("the card pools are the cases in learning order", "[practice]") {
-  // TSLE: fewest steps first, no OCLLs.
-  int steps = 1;
-  for (const std::string &key : tsleCardPool()) {
-    std::optional<TsleState> c = tsleFromKey(key);
-    REQUIRE(c);
-    CHECK_FALSE(c->ocll());
-    CHECK(tsleStepsLeft(*c) >= steps);
-    steps = tsleStepsLeft(*c);
-  }
   // F2L: each case for the front slots, then for the back ones.
   const std::vector<std::string> pairs = pairCardPool(Edges::Oriented);
   CHECK(pairs.size() == 166);
@@ -242,7 +247,7 @@ TEST_CASE("practice data survives the file", "[practice][io]") {
 
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
-  QString path = QDir(dir.path()).filePath("tsle.json");
+  QString path = QDir(dir.path()).filePath("f2l.json");
   PracticeStore store(path);
   CHECK(store.load());
   CHECK(store.data == PracticeData{});
@@ -274,26 +279,20 @@ TEST_CASE("a practice file is read with care", "[practice][io]") {
 TEST_CASE("the files the modes kept before are dropped", "[practice][io]") {
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
-  QString path = QDir(dir.path()).filePath("tsle.json");
-  writeText(path, R"({"format": "v-cube.tsle", "version": 1,
-    "cases": {"UF-N-0120": [{"timestamp": 5}]},
-    "ocll": {"antisune": "L' U' L U' L' U2 L", "sune": ""}})");
-  QJsonObject old = removeOldPracticeFile(path);
-  CHECK_FALSE(QFile::exists(path));
-  // It is kept in a folder of its own, not removed.
-  CHECK(QDir(QDir(dir.path()).filePath("deleted"))
-            .entryList({"tsle.*.json"}, QDir::Files)
-            .size() == 1);
-  // The OCLL algs are carried over.
-  auto notes = oldOcllNotes(old);
-  REQUIRE(notes.size() == 1);
-  CHECK(notes.at("ocll/antisune") == "L' U' L U' L' U2 L");
-
+  QString path = QDir(dir.path()).filePath("f2l.json");
   for (const char *format : {"v-cube.f2l", "v-cube.eocross"}) {
     writeText(path, QByteArray(R"({"format": ")") + format + R"("})");
-    CHECK(oldOcllNotes(removeOldPracticeFile(path)).empty());
+    CHECK_FALSE(removeOldPracticeFile(path).isEmpty());
     CHECK_FALSE(QFile::exists(path));
   }
+  // It is kept in a folder of its own, not removed.
+  CHECK(QDir(QDir(dir.path()).filePath("deleted"))
+            .entryList({"f2l.*.json"}, QDir::Files)
+            .size() >= 1);
+  // The format of the removed mode is no longer an old file of any mode.
+  writeText(path, R"({"format": "v-cube.tsle", "version": 1})");
+  CHECK(removeOldPracticeFile(path).isEmpty());
+  CHECK(QFile::exists(path));
   // Any other file is left alone.
   writeText(path, R"({"format": "v-cube.sessions"})");
   CHECK(removeOldPracticeFile(path).isEmpty());
@@ -399,6 +398,32 @@ TEST_CASE("the practice tabs' keys follow the phase", "[practice]") {
     CHECK(t.action == A::Turn);
     CHECK(t.move == r);
   }
+  SECTION("solving on a physical cube") {
+    PracticeFlow::State s = in(P::Solving);
+    s.tab = PracticeTab::Untimed;
+    s.physical = true;
+    s.hints = true;
+    // Nothing to end before the scramble is shown.
+    PracticeFlow::Step st = PracticeFlow::key(press(K::Space), s);
+    CHECK((st.handled && st.action == A::None));
+    s.scrambleShown = true;
+    CHECK(act(press(K::Space), s) == A::EndAttempt);
+    CHECK(act(press(K::Space, true), s) == A::GiveUp);
+    CHECK(act(press(K::Backspace), s) == A::GiveUpKeyHint);
+    s.shiftSpaceGivesUp = false;
+    CHECK(act(press(K::Backspace), s) == A::GiveUp);
+    CHECK(act(press(K::Space, true), s) == A::None);
+    // The cube on the screen isn't the one solved: nothing turns it.
+    for (const TrainKeyEvent &k :
+         {turn(r), press(K::Tab), press(K::Escape), press(K::Enter)}) {
+      st = PracticeFlow::key(k, s);
+      CHECK((st.handled && st.action == A::None));
+    }
+    // Afterwards it is as on the virtual cube.
+    s.phase = P::Done;
+    CHECK(act(press(K::Space), s) == A::Next);
+    CHECK(act(press(K::Escape), s) == A::Retry);
+  }
   SECTION("blind") {
     PracticeFlow::State s = in(P::Solving);
     s.hidden = true;
@@ -454,4 +479,47 @@ TEST_CASE("the practice tabs' keys follow the phase", "[practice]") {
     s.tab = PracticeTab::Untimed;
     CHECK_FALSE(PracticeFlow::key(press(K::Undo), s).handled);
   }
+}
+
+TEST_CASE("F2L history is split by EO and F2L - 1 is dropped", "[practice]") {
+  PracticeData eo, noEo;
+  eo.timed["virtual/zz"] = {PracticeTry{.timestamp = 1, .ms = 9000}};
+  eo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 2, .ms = 8000}};
+  eo.timed["physical/zz-1"] = {PracticeTry{.timestamp = 3}};
+  eo.timed["virtual/cfop-1"] = {PracticeTry{.timestamp = 4}};
+  eo.learn["whole"] = {PracticeTry{.timestamp = 5, .moves = 40}};
+  splitF2LByEo(eo, noEo);
+  CHECK(eo.timed.size() == 1);
+  CHECK(eo.timed.contains("virtual/zz"));
+  CHECK(noEo.timed.at("virtual/cfop").size() == 1);
+  CHECK(eo.learn.at("whole").size() == 1); // Untimed stays EO-on's
+  PracticeData eo2 = eo, noEo2 = noEo;
+  splitF2LByEo(eo2, noEo2); // idempotent
+  CHECK(eo2 == eo);
+  CHECK(noEo2 == noEo);
+}
+
+TEST_CASE("F2L history moved to EO off follows what is there", "[practice]") {
+  PracticeData eo, noEo;
+  noEo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 1}};
+  eo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 2}};
+  splitF2LByEo(eo, noEo);
+  CHECK(noEo.timed.at("virtual/cfop").size() == 2);
+  CHECK(noEo.timed.at("virtual/cfop").back().timestamp == 2);
+}
+
+TEST_CASE("untimed keys carry the cube kind", "[practice]") {
+  CHECK(untimedKey(CubeKind::Virtual, "whole") == "whole");
+  CHECK(untimedKey(CubeKind::Physical, "eocross") == "physical/eocross");
+}
+
+TEST_CASE("an F2L split run again adds no duplicates", "[practice]") {
+  PracticeData eo, noEo;
+  const PracticeTry a{.timestamp = 1, .ms = 9000},
+      b{.timestamp = 2, .ms = 8000};
+  noEo.timed["virtual/cfop"] = {a};
+  eo.timed["virtual/cfop"] = {a, b};
+  splitF2LByEo(eo, noEo);
+  CHECK(noEo.timed.at("virtual/cfop") == std::vector<PracticeTry>{a, b});
+  CHECK(eo.timed.empty());
 }

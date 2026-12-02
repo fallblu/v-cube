@@ -17,8 +17,12 @@ constexpr std::array<std::string_view, kMoveTypeCount> kNames = {
 constexpr std::array<int, kMoveTypeCount> kAxis = {1, 0, 2, 1, 0, 2, 1, 0, 2,
                                                    1, 0, 2, 0, 1, 2, 0, 1, 2};
 
-std::uint8_t negate(std::uint8_t amount) {
-  return static_cast<std::uint8_t>((4 - amount) % 4);
+// A move of `type` written with `turns` signed quarter turns (not a
+// multiple of 4).
+Move withTurns(MoveType type, int turns) {
+  bool plain = turns == 1 || turns == -1 || turns == 2;
+  return {type, static_cast<std::uint8_t>(((turns % 4) + 4) % 4),
+          static_cast<std::int16_t>(plain ? 0 : turns)};
 }
 
 // Limits that keep a typo such as "((R U)1000)1000" from using up memory or
@@ -219,12 +223,8 @@ private:
         return fail("the alg is longer than " + std::to_string(kMaxMoves) +
                     " moves");
       }
-      // R3 keeps its three quarter turns; R' and R2' have the fewest.
-      int quarters = std::abs(*count);
-      int fewest = amount == 2 ? 2 : 1;
-      out.push_back(
-          {type, static_cast<std::uint8_t>(amount),
-           static_cast<std::uint16_t>(quarters > fewest ? quarters : 0)});
+      // R2' and R3 keep their direction and their quarter turns.
+      out.push_back(withTurns(type, *count));
     }
     return true;
   }
@@ -311,11 +311,32 @@ private:
 
 int moveAxis(MoveType t) { return kAxis[static_cast<std::size_t>(t)]; }
 
-int quarterTurns(Move m) {
-  if (m.quarters != 0) {
-    return m.quarters;
+int writtenTurns(Move m) {
+  if (m.written != 0) {
+    return m.written;
   }
-  return m.amount == 2 ? 2 : 1;
+  return m.amount == 3 ? -1 : m.amount;
+}
+
+int quarterTurns(Move m) { return std::abs(writtenTurns(m)); }
+
+bool sameTurn(Move a, Move b) {
+  return a.type == b.type && a.amount == b.amount;
+}
+
+bool sameTurns(const Alg &a, const Alg &b) {
+  return std::ranges::equal(a, b, sameTurn);
+}
+
+Move plainSpelling(Move m) { return {m.type, m.amount}; }
+
+Alg plainSpelling(const Alg &alg) {
+  Alg out;
+  out.reserve(alg.size());
+  for (Move m : alg) {
+    out.push_back(plainSpelling(m));
+  }
+  return out;
 }
 
 std::string_view moveTypeName(MoveType t) {
@@ -324,9 +345,11 @@ std::string_view moveTypeName(MoveType t) {
 
 std::string toString(Move m) {
   std::string s(moveTypeName(m.type));
-  if (m.amount == 2) {
-    s += '2';
-  } else if (m.amount == 3) {
+  int turns = writtenTurns(m);
+  if (std::abs(turns) != 1) {
+    s += std::to_string(std::abs(turns));
+  }
+  if (turns < 0) {
     s += '\'';
   }
   return s;
@@ -403,7 +426,7 @@ Alg invert(const Alg &alg) {
   Alg out;
   out.reserve(alg.size());
   for (auto it = alg.rbegin(); it != alg.rend(); ++it) {
-    out.push_back({it->type, negate(it->amount), it->quarters});
+    out.push_back(withTurns(it->type, -writtenTurns(*it)));
   }
   return out;
 }
@@ -452,10 +475,10 @@ Alg mirror(const Alg &alg, int axis) {
       // A layer turning clockwise seen from one side turns counter-clockwise
       // seen from the other, so a side swap flips the written direction.
       // Slices and rotations keep their side and their absolute sense.
-      std::uint8_t amount = swapped != m.type ? negate(m.amount) : m.amount;
-      out.push_back({swapped, amount, m.quarters});
+      int turns = writtenTurns(m);
+      out.push_back(withTurns(swapped, swapped != m.type ? -turns : turns));
     } else {
-      out.push_back({m.type, negate(m.amount), m.quarters});
+      out.push_back(withTurns(m.type, -writtenTurns(m)));
     }
   }
   return out;
@@ -494,16 +517,18 @@ Alg fixedFrame(const Alg &alg) {
       at = n;
     }
   };
-  auto turn = [&at](int place, int amount) {
-    return Move{static_cast<T>(at[static_cast<std::size_t>(place)]),
-                static_cast<std::uint8_t>((amount % 4 + 4) % 4)};
+  // The face now in `place` turned `turns` signed quarter turns as written.
+  auto turn = [&at](int place, int turns) {
+    return withTurns(static_cast<T>(at[static_cast<std::size_t>(place)]),
+                     turns);
   };
   Alg out;
   for (Move m : alg) {
     const int a = m.amount;
+    const int w = writtenTurns(m);
     const auto t = static_cast<int>(m.type);
     if (isFaceTurn(m.type)) {
-      out.push_back(turn(t, a));
+      out.push_back(turn(t, w));
       continue;
     }
     switch (m.type) {
@@ -519,44 +544,44 @@ Alg fixedFrame(const Alg &alg) {
     // A wide turn: the opposite face the same way, then the cube turned
     // with the wide layers (r = L x, l = R x', ...).
     case T::Rw:
-      out.push_back(turn(L, a));
+      out.push_back(turn(L, w));
       rotate(0, a);
       break;
     case T::Lw:
-      out.push_back(turn(R, a));
+      out.push_back(turn(R, w));
       rotate(0, -a);
       break;
     case T::Uw:
-      out.push_back(turn(D, a));
+      out.push_back(turn(D, w));
       rotate(1, a);
       break;
     case T::Dw:
-      out.push_back(turn(U, a));
+      out.push_back(turn(U, w));
       rotate(1, -a);
       break;
     case T::Fw:
-      out.push_back(turn(B, a));
+      out.push_back(turn(B, w));
       rotate(2, a);
       break;
     case T::Bw:
-      out.push_back(turn(F, a));
+      out.push_back(turn(F, w));
       rotate(2, -a);
       break;
     // A slice: the two faces against it, then the cube turned with it
     // (M = R L' x', E = U D' y', S = F' B z).
     case T::M:
-      out.push_back(turn(R, a));
-      out.push_back(turn(L, -a));
+      out.push_back(turn(R, w));
+      out.push_back(turn(L, -w));
       rotate(0, -a);
       break;
     case T::E:
-      out.push_back(turn(U, a));
-      out.push_back(turn(D, -a));
+      out.push_back(turn(U, w));
+      out.push_back(turn(D, -w));
       rotate(1, -a);
       break;
     case T::S:
-      out.push_back(turn(F, -a));
-      out.push_back(turn(B, a));
+      out.push_back(turn(F, -w));
+      out.push_back(turn(B, w));
       rotate(2, a);
       break;
     default:

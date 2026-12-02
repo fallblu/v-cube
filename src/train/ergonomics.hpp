@@ -52,6 +52,13 @@ struct ErgoProfile {
 // profile), "Right-handed 2H" and "One-handed (right)".
 inline constexpr std::string_view kGripProfileName = "Two-handed grips";
 const std::vector<ErgoProfile> &builtinErgoProfiles();
+// The same profiles as they shipped before the fingertricks were added,
+// frozen in code (a saved copy equal to one of these was never edited).
+const std::vector<ErgoProfile> &previousBuiltinErgoProfiles();
+// Replaces each saved profile equal to its previous built-in by the new
+// one. Returns true if a saved profile with a built-in name was edited and
+// so kept as it is.
+bool upgradeBuiltinProfiles(std::vector<ErgoProfile> &saved);
 
 // Whether a rule side matches a move.
 bool ergoMatches(std::string_view pattern, Move m);

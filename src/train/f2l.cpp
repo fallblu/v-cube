@@ -54,11 +54,6 @@ PairCase normalized(int corner, int edge) {
   return c;
 }
 
-template <typename T> const T &pickOne(const std::vector<T> &from, Rng &rng) {
-  std::uniform_int_distribution<std::size_t> d(0, from.size() - 1);
-  return from[d(rng)];
-}
-
 // The slots (besides its own) a case's pieces sit in, for `target`.
 std::vector<Slot> slotsNeeded(PairCase pc, Slot target) {
   std::vector<Slot> out;
@@ -210,29 +205,10 @@ PairMoves F2LConfig::moves() const {
   return m;
 }
 
-constexpr std::array<std::string_view, kF2LMethods> kMethodIds = {
-    "zz-1", "zz", "cfop", "cfop-1"};
-constexpr std::array<std::string_view, kF2LMethods> kMethodNames = {
-    "ZZ F2L - 1 (ZZ-CT)", "ZZ F2L (ZZ-OP, ZZ-A)", "CFOP F2L", "CFOP F2L - 1"};
+std::string_view f2lGroupId(const F2LConfig &c) { return c.eo ? "zz" : "cfop"; }
 
-std::string_view methodId(F2LMethod m) { return idOf(kMethodIds, m, "zz-1"); }
-
-std::optional<F2LMethod> methodFromId(std::string_view id) {
-  return fromId<F2LMethod>(kMethodIds, id);
-}
-
-std::string_view methodName(F2LMethod m) { return idOf(kMethodNames, m); }
-
-void applyMethod(F2LConfig &config, F2LMethod m) {
-  config.eo = m == F2LMethod::ZZMinus1 || m == F2LMethod::ZZ;
-  config.lastSlot = m == F2LMethod::ZZMinus1 || m == F2LMethod::CFOPMinus1;
-}
-
-F2LMethod methodOf(const F2LConfig &config) {
-  if (config.eo) {
-    return config.lastSlot ? F2LMethod::ZZMinus1 : F2LMethod::ZZ;
-  }
-  return config.lastSlot ? F2LMethod::CFOPMinus1 : F2LMethod::CFOP;
+std::string_view f2lName(const F2LConfig &c) {
+  return c.eo ? "ZZ F2L" : "CFOP F2L";
 }
 
 bool crossSolved(const CubieCube &c) {
@@ -263,11 +239,8 @@ bool f2lDone(const CubieCube &c, const F2LConfig &config) {
   return f2lBase(c, config) && pairsLeft(c, config) == 0;
 }
 
-int pairsLeft(const CubieCube &c, const F2LConfig &config) {
-  std::vector<Slot> open = unsolvedSlots(c);
-  bool canLeave = std::any_of(open.begin(), open.end(),
-                              [&](Slot s) { return config.leaves(s); });
-  return static_cast<int>(open.size()) - (canLeave ? 1 : 0);
+int pairsLeft(const CubieCube &c, const F2LConfig &) {
+  return static_cast<int>(unsolvedSlots(c).size());
 }
 
 // --- pair cases --------------------------------------------------------------
@@ -466,8 +439,7 @@ std::optional<CubieCube> cardState(const PairCard &card, Edges edges,
 }
 
 std::optional<PairSetup> cardSetup(const PairCard &card,
-                                   const F2LConfig &config, bool leaveOpen,
-                                   Rng &rng) {
+                                   const F2LConfig &config, Rng &rng) {
   const Slot own = sideSlot(card.side);
   const Slot other = own == Slot::FR ? Slot::FL : Slot::BL;
   const Slot target =
@@ -475,20 +447,6 @@ std::optional<PairSetup> cardSetup(const PairCard &card,
   std::vector<Slot> open{target};
   for (Slot s : slotsNeeded(card.pcase, target)) {
     open.push_back(s);
-  }
-  if (leaveOpen) {
-    std::vector<Slot> leavable;
-    for (Slot s : kF2LSlots) {
-      if (config.leaves(s) && s != target) {
-        leavable.push_back(s);
-      }
-    }
-    if (!leavable.empty()) {
-      Slot left = pickOne(leavable, rng);
-      if (std::find(open.begin(), open.end(), left) == open.end()) {
-        open.push_back(left);
-      }
-    }
   }
   std::sort(open.begin(), open.end());
   auto state = stateWithCase(open, config.edges(), target, card.pcase, rng);
@@ -507,7 +465,8 @@ Alg sideToSlot(const Alg &alg, PairSide side, Slot slot) {
 }
 
 Alg comparableSolution(const Alg &moves) {
-  Alg a = simplify(fixedFrame(moves));
+  // Compared by effect: R2' and R2 are the same turn.
+  Alg a = plainSpelling(simplify(fixedFrame(moves)));
   auto isU = [](Move m) { return m.type == MoveType::U; };
   auto isUD = [&isU](Move m) { return isU(m) || m.type == MoveType::D; };
   // The U turns among the U and D turns it starts and ends with (which
@@ -788,7 +747,7 @@ PairAnalysis analysePair(const CubieCube &state, Slot slot,
       std::string name = o.caseName.empty() ? o.caseId : o.caseName;
       auto same = std::find_if(
           out.solutions.begin(), out.solutions.end(),
-          [&alg](const RankedSolution &r) { return r.alg == alg; });
+          [&alg](const RankedSolution &r) { return sameTurns(r.alg, alg); });
       if (same != out.solutions.end()) {
         same->setCase = name;
       } else if (!alg.empty()) {

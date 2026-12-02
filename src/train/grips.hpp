@@ -56,7 +56,9 @@ struct GripTrick {
   std::string how;          // "flick", "push", "pull", ...
   GripMask from = kAnyGrip; // the hand's grips it starts from
   int turn = 0;             // steps the hand's thumb moves (R: +1)
-  bool reset = false;       // both hands end home (a rotation)
+  // The hands that don't do the trick let go and end home: both for a
+  // Hand::Both rotation, the other hand for a one-hand one (x as r).
+  bool reset = false;
   double cost = 1.0;
   bool on = true; // off: never chosen
   friend bool operator==(const GripTrick &, const GripTrick &) = default;
@@ -79,8 +81,10 @@ struct GripModel {
 
 // v-cube's standard two-handed catalogue: flicks, pushes and pulls, wrist
 // turns, ring-finger D moves, F and B moves from above with the thumb down
-// and from below with the thumb up, and rotations as a regrip of both
-// hands.
+// and from below with the thumb up, slices and wide moves, x rotations with
+// one wrist and every rotation as a regrip of both hands. Half turns are
+// directed (R2 thumb up, R2' thumb down; U2 right, U2' left) and R3, R3',
+// L3 and L3' are three quarters of a wrist.
 GripModel standardGripModel();
 
 struct Grip {
@@ -134,7 +138,29 @@ GripResult planGrips(const Alg &alg, const GripModel &model,
 // The plan's cost alone (what a ranking needs, without the steps).
 double gripCost(const Alg &alg, const GripModel &model);
 
+// gripCost() a move at a time, for a search that grows algs move by move:
+// after pushing the moves of an alg, cost() is gripCost() of it. Copies
+// are cheap enough to branch on.
+class GripCostDp {
+public:
+  explicit GripCostDp(const GripModel &model);
+  void push(Move m);
+  double cost() const { return cost_; }
+
+private:
+  const GripModel *model_;
+  std::vector<double> best_; // per planner state, the last move unstrained
+  double cost_ = 0.0;
+  bool empty_ = true;
+};
+
 // The plan as text, a line per move with its regrips, for copying.
 std::string gripPlanText(const GripPlan &plan, const GripModel &model);
+
+// The alg with each half turn written R2 or R2' (and likewise for every
+// other half turn) as its cheapest plan turns it. The moves turn the cube
+// as before (sameTurns holds); only the spelling of half turns changes. A
+// half turn the model has no trick for either way keeps its spelling.
+Alg spellFromPlan(const Alg &alg, const GripModel &model);
 
 } // namespace vcube

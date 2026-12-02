@@ -5,12 +5,29 @@
 #include "app/ui_text.hpp"
 
 #include <QScrollArea>
+#include <QTimer>
 
 namespace vcube {
 
 namespace {
 
 int diagramSize() { return scaledToText(kSmallDiagram); }
+
+// The generator's move set: wide moves and slices by default. The old
+// default, <U, R, F>, saved before there was a choice of wide moves and
+// slices, becomes the new one once; picked again later, it is kept.
+constexpr const char *kDefaultGenSet = "U, R, r, M";
+QString savedGenSet() {
+  auto set = saved::lab("moveSet", kDefaultGenSet);
+  auto upgraded = saved::lab("moveSetUpgraded", false);
+  if (!upgraded.get().toBool()) {
+    if (set.get().toString() == "U, R, F") {
+      set.set(QString(kDefaultGenSet));
+    }
+    upgraded.set(true);
+  }
+  return set.get().toString();
+}
 
 // The move-set drop-downs: each item holds its move set's text, "custom"
 // opens the dialog.
@@ -409,8 +426,7 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
   restoreIndex(statsWindow_, "statsWindow");
   noRotations_->setChecked(saved::lab("noRotations", false).get().toBool());
   maxHtm_->setValue(saved::lab("maxHtm", 0).get().toInt());
-  if (auto s = MoveSet::parse(
-          saved::lab("moveSet", "U, R, F").get().toString().toStdString())) {
+  if (auto s = MoveSet::parse(savedGenSet().toStdString())) {
     genSet_ = *s;
   }
   QString filter = saved::lab("filter").get().toString();
@@ -503,7 +519,7 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
   connect(table_, &QWidget::customContextMenuRequested, this,
           &AlgLabPage::tableMenu);
   connect(table_, &QTableWidget::itemSelectionChanged, this,
-          &AlgLabPage::updateGrips);
+          &AlgLabPage::selectionChanged);
   connect(runButton_, &QPushButton::clicked, this, [this] {
     if (case_) {
       runSearch({*case_});
@@ -650,6 +666,15 @@ void AlgLabPage::activated() {
 
   // Sets and their algs may have changed in the other modes.
   reloadSets();
+  // Said once, the first time Alg Lab is shown: an old file had a built-in
+  // profile edited, so it kept it.
+  if (store_.keptEditedProfiles() &&
+      !saved::lab("profilesNoteShown", false).get().toBool()) {
+    saved::lab("profilesNoteShown").set(true);
+    emit message(tr("Your built-in profiles were edited, so they weren't "
+                    "updated. Restore the built-in profiles to get the new "
+                    "fingertricks."));
+  }
 }
 
 void AlgLabPage::deactivated() { test_->cancelAttempt(); }
@@ -795,8 +820,6 @@ void AlgLabPage::showCase(const std::optional<LabCaseKey> &k) {
     updateGenControls();
     return;
   }
-  diagram_->setPixmap(
-      labDiagram(*case_, settings_, diagramSize(), devicePixelRatioF()));
   QString free = qs(freeToString(case_->free));
   QStringList aufs;
   if (case_->aufBefore) {
@@ -812,7 +835,7 @@ void AlgLabPage::showCase(const std::optional<LabCaseKey> &k) {
                free.isEmpty() ? QString()
                               : tr(" apart from %1").arg(free.toHtmlEscaped()),
                aufs.isEmpty() ? tr("none") : aufs.join(tr(" and "))));
-  fillTable();
+  fillTable(); // which turns the picture to the alg it follows
   updateGenControls();
 }
 

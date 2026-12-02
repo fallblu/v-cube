@@ -1,5 +1,6 @@
 #include "app/alglab_page.hpp"
 #include "app/alglab_private.hpp"
+#include "app/page_parts.hpp"
 #include "app/ui_text.hpp"
 
 namespace vcube {
@@ -34,7 +35,10 @@ void AlgLabPage::fillTable(bool resize) {
   QSignalBlocker blockSelection(table_);
   struct UpdateAfter {
     AlgLabPage *page;
-    ~UpdateAfter() { page->updateGrips(); }
+    ~UpdateAfter() {
+      page->refreshFollow();
+      page->updateGrips();
+    }
   } updateAfter{this};
   table_->setSortingEnabled(false);
   table_->setRowCount(0);
@@ -46,8 +50,9 @@ void AlgLabPage::fillTable(bool resize) {
     }
     return;
   }
+  follow_ = followFor(selected.toStdString());
   const std::vector<CandidateRow> rows =
-      candidateRows(*case_, store_, candidateCache_);
+      candidateRows(*case_, store_, candidateCache_, follow_);
   TableFill fill;
   addTableRows(rows, 0, fill, &selected);
   tableCase_ = case_->key;
@@ -74,7 +79,7 @@ void AlgLabPage::appendToTable() {
     return;
   }
   const std::vector<CandidateRow> rows =
-      candidateRows(*case_, store_, candidateCache_);
+      candidateRows(*case_, store_, candidateCache_, follow_);
   if (rows.size() < tableRows_) {
     fillTable(false); // something went: not only added
     return;
@@ -100,10 +105,9 @@ void AlgLabPage::appendToTable() {
 void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
                               std::size_t from, TableFill &fill,
                               const QString *selected) {
-  const std::string mainAlg =
-      case_->setAlgs.empty()
-          ? std::string()
-          : candidateCache_.of(*case_, case_->setAlgs.front()).key;
+  const std::string mainAlg = case_->setAlgs.empty()
+                                  ? std::string()
+                                  : labAlgKey(case_->setAlgs.front());
   const LabAttemptGroups attempts(store_.attempts(), case_->key);
   const ErgoProfile &prof = profile();
   CubeKind cube =
@@ -132,7 +136,7 @@ void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
       continue;
     }
     int row = fill.shown++;
-    auto *algItem = new QTableWidgetItem(r.shown);
+    auto *algItem = new AlgItem(r.shown);
     algItem->setFlags(algItem->flags() & ~Qt::ItemIsEditable);
     algItem->setData(Qt::UserRole, qs(r.key));
     if (!r.fit) {
@@ -169,6 +173,55 @@ void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
     }
   }
   table_->setRowCount(fill.shown);
+}
+
+std::string AlgLabPage::currentAlg() const {
+  QTableWidgetItem *it = table_->currentItem();
+  if (!it || !it->isSelected() || !table_->item(it->row(), ColAlg)) {
+    return {};
+  }
+  return table_->item(it->row(), ColAlg)
+      ->data(Qt::UserRole)
+      .toString()
+      .toStdString();
+}
+
+FollowedAlg AlgLabPage::followFor(const std::string &selected) const {
+  return followedAlg(*case_, selected);
+}
+
+void AlgLabPage::selectionChanged() {
+  refreshFollow();
+  updateGrips();
+}
+
+void AlgLabPage::refreshFollow() {
+  if (!case_) {
+    diagram_->clear();
+    pictureShown_ = {};
+    return;
+  }
+  FollowedAlg now = followFor(currentAlg());
+  const bool changed = now.key != follow_.key || now.state != follow_.state;
+  follow_ = std::move(now);
+  pictureShown_ =
+      maskedFacelets(follow_.state, case_->spec.mask, case_->spec.free);
+  diagram_->setPixmap(labDiagram(*case_, follow_.state, settings_,
+                                 diagram_->width(), devicePixelRatioF()));
+  if (!changed) {
+    return;
+  }
+  // Each alg as the picture now sees it. Rows stay in their order, which
+  // the cells sort by the alg and not by this text.
+  QSignalBlocker blockSelection(table_);
+  for (int row = 0; row < table_->rowCount(); ++row) {
+    QTableWidgetItem *item = table_->item(row, ColAlg);
+    if (!item) {
+      continue;
+    }
+    const std::string key = item->data(Qt::UserRole).toString().toStdString();
+    item->setText(candidateCache_.of(*case_, key, follow_).shown);
+  }
 }
 
 void AlgLabPage::updateGrips() {
@@ -277,11 +330,13 @@ void AlgLabPage::addToSet(SetAlg how) {
     return;
   }
   std::vector<std::string> newAlgs = c->algs;
-  int added = 0;
+  int added = 0, replaced = 0;
   for (const std::string &a : algs) {
+    // By effect: "R U2' R'" is "R U2 R'", which the set has already.
     auto it =
-        std::find_if(newAlgs.begin(), newAlgs.end(),
-                     [&](const std::string &x) { return labAlgKey(x) == a; });
+        std::find_if(newAlgs.begin(), newAlgs.end(), [&](const std::string &x) {
+          return hasAlg(std::vector<std::string>{x}, a);
+        });
     if (makeMain) {
       std::string text = it != newAlgs.end() ? *it : a;
       if (it != newAlgs.end()) {
@@ -292,22 +347,32 @@ void AlgLabPage::addToSet(SetAlg how) {
     } else if (it == newAlgs.end()) {
       newAlgs.push_back(a);
       ++added;
+    } else if (labAlgKey(*it) != labAlgKey(a) &&
+               askReplaceAlg(this, tr("Add to set"), qs(*it), qs(a))) {
+      // Spelled otherwise: replaced in place, if the user says so.
+      *it = a;
+      ++replaced;
     }
   }
-  if (added == 0 || newAlgs == c->algs) {
+  if ((added == 0 && replaced == 0) || newAlgs == c->algs) {
     emit message(tr("The set has those algs already."));
     return;
   }
-  QString what = makeMain ? tr("Make main alg") : tr("Add algs");
+  QString what = makeMain     ? tr("Make main alg")
+                 : added == 0 ? tr("Replace algs")
+                              : tr("Add algs");
   if (!algEditor_(qs(set->id), qs(c->id), newAlgs, what)) {
     emit message(tr("Could not save the set."));
     return;
   }
   ++setEdits_;
-  emit message(makeMain ? tr("Made it the main alg of %1.").arg(case_->name)
-                        : plural(added, tr("Added %n alg to %1."),
-                                 tr("Added %n algs to %1."))
-                              .arg(case_->name));
+  emit message(makeMain     ? tr("Made it the main alg of %1.").arg(case_->name)
+               : added == 0 ? plural(replaced, tr("Replaced %n alg of %1."),
+                                     tr("Replaced %n algs of %1."))
+                                  .arg(case_->name)
+                            : plural(added, tr("Added %n alg to %1."),
+                                     tr("Added %n algs to %1."))
+                                  .arg(case_->name));
   showCase(case_->key);
 }
 
@@ -351,6 +416,44 @@ void AlgLabPage::removeCandidates() {
   }
   if (inSet) {
     emit message(tr("Algs in the set are removed in Library."));
+  }
+}
+
+void AlgLabPage::respellCandidates() {
+  if (!case_) {
+    return;
+  }
+  // Each respelling is a new candidate beside the alg it came from, which
+  // stays as it is.
+  const GripModel grips = labRespellGrips(store_, profileBox_->currentText());
+  int added = 0, same = 0, have = 0;
+  QString last;
+  for (const std::string &a : selectedAlgs()) {
+    auto parsed = parseAlg(a);
+    std::string text =
+        parsed ? toString(handSpelling(parsed.alg, grips)) : std::string();
+    if (text.empty() || text == a) {
+      ++same;
+    } else if (store_.addCandidate(
+                   case_->key, {text, CandidateSource::Generated, unixNow()})) {
+      ++added;
+      last = qs(text);
+    } else {
+      ++have;
+    }
+  }
+  if (added) {
+    saveStore();
+    fillTable();
+  }
+  if (added == 1 && same + have == 0) {
+    emit message(tr("Added %1, respelled for the hands.").arg(last));
+  } else {
+    emit message(tr("Added %1 respelled for the hands; %2 already spelled "
+                    "best, %3 there already.")
+                     .arg(counted(added, tr("alg"), tr("algs")))
+                     .arg(same)
+                     .arg(have));
   }
 }
 
@@ -403,6 +506,7 @@ void AlgLabPage::fillModeMenu(QMenu &menu) {
     }
     QApplication::clipboard()->setText(lines.join("\n"));
   });
+  menu.addAction(tr("Respell for hands"), this, &AlgLabPage::respellCandidates);
   menu.addSeparator();
   menu.addAction(tr("Remove"), this, &AlgLabPage::removeCandidates);
   menu.addAction(tr("Clear times…"), this, &AlgLabPage::clearTimes);

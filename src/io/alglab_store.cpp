@@ -13,12 +13,14 @@ namespace vcube {
 namespace {
 
 // Version 2 added grip profiles; a version 1 file gets the built-in one.
+// Version 3 came with new fingertricks: an older file's untouched copies of
+// the built-in profiles are replaced by the new ones.
 // Version 1 files lack some of these, so none has to be there.
 constexpr FileField kAlgLabFields[] = {
     {"sessions", true, false},   {"cases", true, false},
     {"candidates", true, false}, {"attempts", true, false},
     {"profiles", true, false},   {"moveSets", true, false}};
-constexpr FileFormat kAlgLabFile{"v-cube.alglab", 2, false, "Alg Lab file",
+constexpr FileFormat kAlgLabFile{"v-cube.alglab", 3, false, "Alg Lab file",
                                  kAlgLabFields};
 
 QJsonObject sessionToJson(const LabSession &s) {
@@ -254,7 +256,7 @@ QJsonObject algLabToJson(const AlgLabData &d) {
                    nullptr, nullptr);
 }
 
-AlgLabData algLabFromJson(const QJsonObject &o) {
+AlgLabData algLabFromJson(const QJsonObject &o, bool *keptEdited) {
   AlgLabData d;
   for (const auto &v : o["sessions"].toArray()) {
     d.sessions.push_back(sessionFromJson(v.toObject()));
@@ -326,6 +328,12 @@ AlgLabData algLabFromJson(const QJsonObject &o) {
             [](const ErgoProfile &p) { return p.grips.has_value(); })) {
       d.profiles.insert(d.profiles.begin(), builtinErgoProfiles().front());
     }
+    if (o["version"].toInt(1) < 3) {
+      bool kept = upgradeBuiltinProfiles(d.profiles);
+      if (keptEdited) {
+        *keptEdited = kept;
+      }
+    }
   } else {
     d.profiles = builtinErgoProfiles();
   }
@@ -364,6 +372,7 @@ void AlgLabStore::reset() {
   setCandidates({});
   attempts_.clear();
   profiles_ = builtinErgoProfiles();
+  keptEditedProfiles_ = false;
   moveSets_.clear();
 }
 
@@ -379,7 +388,8 @@ QJsonObject AlgLabStore::toJson() const {
 }
 
 void AlgLabStore::fromJson(const QJsonObject &o) {
-  AlgLabData d = algLabFromJson(o);
+  keptEditedProfiles_ = false;
+  AlgLabData d = algLabFromJson(o, &keptEditedProfiles_);
   assign(std::move(d.sessions), d.current);
   cases_ = std::move(d.cases);
   setCandidates(std::move(d.candidates));

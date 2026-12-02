@@ -36,6 +36,7 @@ add_executable(vcube_tests
   test_solve_review.cpp
   test_families.cpp
   test_reduction.cpp
+  test_respell.cpp
   test_data_file.cpp
   test_today.cpp
   test_backup.cpp
@@ -47,7 +48,6 @@ add_executable(vcube_tests
   test_eo_cross.cpp
   test_f2l.cpp
   test_practice.cpp
-  test_tsle.cpp
   test_app_data.cpp
 )
 target_link_libraries(vcube_tests PRIVATE vcube_io vcube_warnings

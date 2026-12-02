@@ -8,12 +8,13 @@
 #include "io/algset_json.hpp"
 #include "train/solve_review.hpp"
 
-#include <QComboBox>
+#include <QCheckBox>
 #include <QDir>
 #include <QFutureWatcher>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QTextDocumentFragment>
 #include <QVBoxLayout>
@@ -106,18 +107,39 @@ QString slotsText(const std::vector<Slot> &solved) {
   return names.join(" + ");
 }
 
+bool savedF2LEo(const QVariant &method, const QVariant &eo) {
+  if (eo.isValid()) {
+    return eo.toBool();
+  }
+  // Saved before the EO flag: "cfop" and "cfop-1" were without it.
+  const QString name = method.toString();
+  return name != "cfop" && name != "cfop-1";
+}
+
+bool savedF2LEo() {
+  return savedF2LEo(saved::practice("f2l", "method").get(),
+                    saved::practice("f2l", "eo").get());
+}
+
 } // namespace
 
 F2LPage::F2LPage(AppSettings &settings, AlgLibrary &library, AlgLabStore &lab,
-                 PracticeStore &store, QWidget *parent)
-    : PracticePage(settings, store, parent), library_(library), lab_(lab) {
+                 PracticeStore &withEo, PracticeStore &withoutEo,
+                 QWidget *parent)
+    : PracticePage(settings, savedF2LEo() ? withEo : withoutEo, parent),
+      library_(library), lab_(lab), withEo_(withEo), withoutEo_(withoutEo) {
   loadChoices();
   // Cards of before, by case alone, start afresh as front and back ones.
-  const std::size_t before = data().cards.size();
-  std::erase_if(editData().cards,
-                [](const auto &entry) { return !cardFromKey(entry.first); });
-  if (data().cards.size() != before) {
-    save();
+  for (PracticeStore *store : {&withEo, &withoutEo}) {
+    const std::size_t before = store->data.cards.size();
+    std::erase_if(store->data.cards,
+                  [](const auto &entry) { return !cardFromKey(entry.first); });
+    if (store->data.cards.size() != before) {
+      saveInBackground(*store, this, [this](const QString &error) {
+        emit message(
+            tr("Could not save your %1 progress: %2").arg(stepName(), error));
+      });
+    }
   }
   buildChooser();
   build();
@@ -134,36 +156,25 @@ F2LPage::~F2LPage() {
 // --- options -----------------------------------------------------------------
 
 void F2LPage::addOptions(OptionBar *bar) {
-  methodBox_ = new QComboBox(bar);
-  methodBox_->setFocusPolicy(Qt::NoFocus);
-  for (int m = 0; m < kF2LMethods; ++m) {
-    auto method = static_cast<F2LMethod>(m);
-    methodBox_->addItem(qs(methodName(method)), qs(methodId(method)));
-  }
-  bar->addPicker(tr("F2L:"), methodBox_);
-  leaveItem_ = addSlotPicker(bar, leaveButton_, config_.lsSlots,
-                             [this](const Slots &chosen) {
-                               config_.lsSlots = chosen;
-                               configChanged();
-                             });
+  eoBox_ = new QCheckBox(tr("EO"), bar);
+  eoBox_->setFocusPolicy(Qt::NoFocus);
+  eoBox_->setToolTip(
+      tr("With EO (ZZ's F2L) or without (CFOP's, with flipped edges too); "
+         "each keeps its own records."));
+  bar->addWidget(eoBox_);
 
-  connect(methodBox_, &QComboBox::activated, this, [this] {
-    if (auto m =
-            methodFromId(methodBox_->currentData().toString().toStdString())) {
-      applyMethod(config_, *m);
-      configChanged();
-    }
+  connect(eoBox_, &QCheckBox::clicked, this, [this](bool on) {
+    config_.eo = on;
+    configChanged();
   });
 }
 
 void F2LPage::loadChoices() {
-  if (auto m = methodFromId(saved::practice("f2l", "method", "zz-1")
-                                .get()
-                                .toString()
-                                .toStdString())) {
-    applyMethod(config_, *m);
+  config_.eo = savedF2LEo();
+  if (QSettings().contains("f2l/method")) {
+    saveChoices(); // the EO flag replaces the method
+    QSettings().remove("f2l/method");
   }
-  config_.lsSlots = loadSlots("leave");
   // Solutions are searched with every move the method allows.
   config_.dMoves = true;
   config_.halfFB = true;
@@ -171,21 +182,16 @@ void F2LPage::loadChoices() {
 }
 
 void F2LPage::saveChoices() const {
-  saved::practice("f2l", "method").set(qs(methodId(methodOf(config_))));
-  saveSlots("leave", config_.lsSlots);
+  saved::practice("f2l", "eo").set(config_.eo);
 }
 
 void F2LPage::showOptions() {
-  {
-    QSignalBlocker block(methodBox_);
-    methodBox_->setCurrentIndex(
-        methodBox_->findData(qs(methodId(methodOf(config_)))));
-  }
-  showSlots(leaveButton_, config_.lsSlots);
-  leaveItem_->setVisible(config_.lastSlot);
+  QSignalBlocker block(eoBox_);
+  eoBox_->setChecked(config_.eo);
 }
 
 void F2LPage::configChanged() {
+  useStore(config_.eo ? withEo_ : withoutEo_);
   saveChoices();
   optionChanged();
 }
@@ -290,11 +296,7 @@ std::optional<PracticePage::Setup> F2LPage::setUp(const std::string &card) {
     if (!c) {
       return std::nullopt;
     }
-    // A case whose solutions are still to be chosen has the other slots
-    // solved; afterwards the last slot may be open too, as in a solve.
-    const bool leaveOpen = !chosenSolutions(card).empty() &&
-                           std::uniform_int_distribution<int>(0, 1)(rng()) == 1;
-    std::optional<PairSetup> setup = cardSetup(*c, config_, leaveOpen, rng());
+    std::optional<PairSetup> setup = cardSetup(*c, config_, rng());
     if (!setup) {
       return std::nullopt;
     }
@@ -307,8 +309,8 @@ std::optional<PracticePage::Setup> F2LPage::setUp(const std::string &card) {
   s.state = start_;
   s.hold = settings().neutrality.pick(rng());
   s.cube = start_.toFacelets();
-  s.group = tab() == Tab::Timed ? std::string(methodId(methodOf(config_)))
-                                : kWholeGroup;
+  s.group = tab() == Tab::Timed ? std::string(f2lGroupId(config_))
+                                : untimedKey(cubeKind(), kWholeGroup);
   if (target_) {
     requestPair();
   } else {
@@ -556,7 +558,7 @@ QString F2LPage::cardName(const std::string &card) const {
 
 QString F2LPage::task() const {
   return target_ ? tr("Solve the ringed pair")
-                 : tr("Solve the %1").arg(qs(methodName(methodOf(config_))));
+                 : tr("Solve the %1").arg(qs(f2lName(config_)));
 }
 
 QString F2LPage::taskNote() const {
@@ -678,7 +680,11 @@ PracticePage::Outcome F2LPage::judge() {
                  tr("cost %1").arg(costText(plan->total - plan->hidden)));
   }
   if (!solved) {
-    return o; // a physical cube: only the time, and the best way
+    // A physical cube: only the time, and the best way.
+    if (item().gaveUp) {
+      o.verdict = coloured(kFailColour, tr("Gave up"));
+    }
+    return o;
   }
   o.result.moves = htmCount(simplify(item().moves));
   if (item().gaveUp) {
@@ -789,6 +795,9 @@ QString F2LPage::wholeHtml() const {
   if (!wholeReady()) {
     return "<p>" + tr("Working out the best solutions…") + "</p>";
   }
+  if (segments_.empty()) {
+    return routesHtml();
+  }
   QString html;
   if (!segments_.empty()) {
     html += "<table align='center' cellspacing='0' cellpadding='3'><tr "
@@ -846,6 +855,42 @@ QString F2LPage::wholeHtml() const {
                         "over it."));
   }
   return html;
+}
+
+QString F2LPage::routesHtml() const {
+  auto start = ranks_.find(0);
+  if (start == ranks_.end() || start->second.empty()) {
+    return {};
+  }
+  const QString muted = mutedColour();
+  QString html =
+      "<p>" +
+      tr("The cheapest ways through the pairs from the start, by the pair "
+         "begun with (cost by your Alg Lab score profile):") +
+      "</p><table align='center' cellspacing='0' cellpadding='3'><tr "
+      "style='color:" +
+      muted + "'><th align='left'>" + tr("First pair") +
+      "</th><th align='left'>" + tr("Its best solution") +
+      "</th><th align='left'>" + tr("Then") + "</th><th>" + tr("In all") +
+      "</th></tr>";
+  for (const PairRank &r : start->second) {
+    const RankedSolution *best = r.pair.best();
+    if (!best) {
+      continue;
+    }
+    QStringList then;
+    for (std::size_t i = 1; i < r.order.size(); ++i) {
+      then << slotText(r.order[i]);
+    }
+    html += QString("<tr><td><b>%1</b></td><td>%2 <span style='color:%3'>(%4)"
+                    "</span></td><td>%5</td><td align='right'>%6 <span "
+                    "style='color:%3'>(%7)</span></td></tr>")
+                .arg(slotText(r.pair.slot),
+                     playLink(best->alg, qs(best->text).toHtmlEscaped()), muted,
+                     movesText(best->htm), then.join(" → "), movesText(r.moves),
+                     tr("cost %1").arg(costText(r.total - r.hidden)));
+  }
+  return html + "</table>";
 }
 
 QString F2LPage::detail() {
@@ -1235,17 +1280,22 @@ std::vector<PracticePage::ListRow> F2LPage::cardRows() {
 
 std::vector<PracticePage::ListRow> F2LPage::timedGroups() {
   std::vector<ListRow> rows;
-  for (int m = 0; m < kF2LMethods; ++m) {
-    auto method = static_cast<F2LMethod>(m);
-    rows.push_back(
-        {std::string(methodId(method)), qs(methodName(method)), {}, {}});
+  for (bool eo : {true, false}) {
+    F2LConfig c;
+    c.eo = eo;
+    // Each from its own store, so the other setting's history shows too.
+    rows.push_back({std::string(f2lGroupId(c)),
+                    qs(f2lName(c)),
+                    {},
+                    {},
+                    eo ? &withEo_.data : &withoutEo_.data});
   }
   return rows;
 }
 
 void F2LPage::groupActivated(const std::string &key) {
-  if (auto m = methodFromId(key); m && tab() == Tab::Timed) {
-    applyMethod(config_, *m);
+  if ((key == "zz" || key == "cfop") && tab() == Tab::Timed) {
+    config_.eo = key == "zz";
     configChanged();
   }
 }

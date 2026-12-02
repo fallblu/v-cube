@@ -109,11 +109,7 @@ void LibraryPage::loadCase() {
   caseBox_->setTitle(qs(c->name));
   AlgSet *s = set();
   const CaseGroup &group = *s->groupOf(c->id);
-  const StepSpec &spec = s->specFor(group);
   const CaseAnalysis *a = editor_.analysisOf(c->id);
-  caseDiagram_->setPixmap(cube_painter::diagram(
-      maskedFacelets(a ? a->display : c->state, spec.mask, spec.free),
-      spec.view, diagramSize(), look(), devicePixelRatioF()));
   caseGroup_->setText(qs(group.name) +
                       (group.spec ? tr(" (its own step settings)") : ""));
   int passing = a ? static_cast<int>(a->passing.size()) : 0;
@@ -141,9 +137,19 @@ void LibraryPage::loadCase() {
   }
   caseProgress_->setText(progress.join("; "));
   caseHistory_->setText(historyHtml(*c));
+  refreshAlgList();
+  updatePicture(*c);
+  updateSummary(*c);
+  updateActions();
+}
+
+void LibraryPage::updateSummary(const AlgCase &c) {
+  AlgSet *s = set();
+  const CaseAnalysis *a = selectedAnalysis(c);
+  caseSummary_->setTextFormat(Qt::PlainText);
   if (a && a->main && s->reduction) {
     // Every step from this case to the end, by the set's main algs.
-    Chain chain = solveChain(*s, c->state);
+    Chain chain = solveChain(*s, c.state);
     QStringList steps;
     for (const ChainStep &step : chain.steps) {
       steps << qs(step.alg);
@@ -155,14 +161,29 @@ void LibraryPage::loadCase() {
                   .arg(steps.join("  ·  "))
             : tr("Its steps don't reach the end: %1").arg(steps.join("  ·  ")));
   } else if (a && a->main) {
-    caseSummary_->setText(
-        tr("Shown as the main alg starts: %1").arg(qs(a->mainAlg)));
+    // The alg as typed, what the picture already did greyed.
+    caseSummary_->setTextFormat(Qt::RichText);
+    QTreeWidgetItem *item = algList_->currentItem();
+    const bool selectedShown =
+        item && a->shownAlg == static_cast<std::size_t>(
+                                   algList_->indexOfTopLevelItem(item));
+    caseSummary_->setText((selectedShown ? tr("Shown from this alg: %1")
+                                         : tr("Shown from the main alg: %1"))
+                              .arg(algHtml(*a->shown)));
   } else {
-    caseSummary_->setText(c->algs.empty() ? tr("No algs yet.")
-                                          : tr("No alg solves this case yet."));
+    caseSummary_->setText(c.algs.empty() ? tr("No algs yet.")
+                                         : tr("No alg solves this case yet."));
   }
-  refreshAlgList();
-  updateActions();
+}
+
+void LibraryPage::updatePicture(const AlgCase &c) {
+  const AlgSet *s = set();
+  const StepSpec &spec = s->specFor(*s->groupOf(c.id));
+  const CaseAnalysis *a = selectedAnalysis(c);
+  pictureShown_ =
+      maskedFacelets(a ? a->display : c.state, spec.mask, spec.free);
+  caseDiagram_->setPixmap(cube_painter::diagram(
+      pictureShown_, spec.view, diagramSize(), look(), devicePixelRatioF()));
 }
 
 void LibraryPage::refreshAlgList() {
@@ -184,23 +205,12 @@ void LibraryPage::refreshAlgList() {
         continue;
       }
       const AlgCheck &check = a->checks[i];
-      QString result = qs(describeCheck(check));
-      if (check.passes()) {
-        bool isMain = a->main == i;
-        item->setText(1, (isMain ? tr("✓ main · %1") : tr("✓ %1")).arg(result));
-        item->setForeground(1, kPassColour);
-        if (isMain) {
-          QFont f = item->font(0);
-          f.setBold(true);
-          item->setFont(0, f);
-        }
-      } else {
-        item->setText(1, tr("✗ %1").arg(result));
-        item->setForeground(1, kFailColour);
+      if (!check.passes()) {
         item->setForeground(0, kFailColour);
-      }
-      if (check.parseError) {
-        item->setToolTip(1, qs(check.parseError->message));
+      } else if (a->main == i) {
+        QFont f = item->font(0);
+        f.setBold(true);
+        item->setFont(0, f);
       }
     }
     // Each alg's times from Alg Lab, on each cube it was timed on.
@@ -226,7 +236,54 @@ void LibraryPage::refreshAlgList() {
     algList_->setCurrentItem(algList_->topLevelItem(row));
   }
   loading_ = false;
+  refreshChecks();
   updateGrips();
+}
+
+QString LibraryPage::caseSummaryText() const { return caseSummary_->text(); }
+
+const CaseAnalysis *LibraryPage::selectedAnalysis(const AlgCase &c) {
+  QTreeWidgetItem *item = algList_->currentItem();
+  int row = item ? algList_->indexOfTopLevelItem(item) : -1;
+  return editor_.analysisOf(
+      c.id, row >= 0 ? std::optional<std::size_t>(static_cast<std::size_t>(row))
+                     : std::nullopt);
+}
+
+void LibraryPage::refreshChecks() {
+  const AlgCase *c = currentCase();
+  const CaseAnalysis *a = c ? selectedAnalysis(*c) : nullptr;
+  for (int i = 0; a && i < algList_->topLevelItemCount(); ++i) {
+    const auto row = static_cast<std::size_t>(i);
+    QTreeWidgetItem *item = algList_->topLevelItem(i);
+    if (row >= a->checks.size()) {
+      continue;
+    }
+    const AlgCheck &check = a->checks[row];
+    QString result = qs(describeCheck(check));
+    if (check.passes()) {
+      bool isMain = a->main == row;
+      item->setText(1, (isMain ? tr("✓ main · %1") : tr("✓ %1")).arg(result));
+      item->setForeground(1, kPassColour);
+    } else {
+      item->setText(1, tr("✗ %1").arg(result));
+      item->setForeground(1, kFailColour);
+    }
+    item->setToolTip(1, check.parseError ? qs(check.parseError->message)
+                                         : QString());
+  }
+}
+
+void LibraryPage::selectionChanged() {
+  if (loading_) {
+    return;
+  }
+  // The picture, the summary and each alg's check follow the selected alg.
+  if (const AlgCase *c = currentCase()) {
+    refreshChecks();
+    updatePicture(*c);
+    updateSummary(*c);
+  }
 }
 
 void LibraryPage::updateGrips() {
@@ -288,7 +345,7 @@ void LibraryPage::storeAlgTexts(const QString &text, const std::string &caseId,
     if (alg.empty()) {
       continue;
     }
-    if (std::find(algs.begin(), algs.end(), alg) != algs.end()) {
+    if (hasAlg(algs, alg)) {
       emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(alg)));
       refreshAlgList(); // back to what it was
       return;
@@ -353,10 +410,39 @@ void LibraryPage::showAlgMenu(const QPoint &pos) {
       emit algLabRequested(qs(editor_.setId), qs(currentCase()->id));
     }
   });
+  menu.addAction(tr("Respell for hands"), this,
+                 [this, row] { respellAlg(row); });
   menu.addSeparator();
   menu.addAction(tr("Remove"), QKeySequence(QKeySequence::Delete), this,
                  [this, row] { removeAlg(row); });
   menu.exec(algList_->viewport()->mapToGlobal(pos));
+}
+
+void LibraryPage::respellAlg(int row) {
+  const AlgCase *c = currentCase();
+  if (!c || row < 0 || static_cast<std::size_t>(row) >= c->algs.size()) {
+    return;
+  }
+  // Only proposed: the respelling goes in the new-alg field, to add or not.
+  const std::string &typed = c->algs[static_cast<std::size_t>(row)];
+  auto parsed = parseAlg(typed);
+  if (!parsed || parsed.alg.empty()) {
+    emit message(tr("Can't read \"%1\".").arg(qs(typed)));
+    return;
+  }
+  const GripModel grips = labRespellGrips(lab_, scoreProfileName());
+  std::string text = toString(handSpelling(parsed.alg, grips));
+  // Empty for an alg of rotations only: nothing to turn, nothing to offer.
+  if (text.empty() || text == labAlgKey(typed)) {
+    emit message(
+        tr("\"%1\" is already spelled best for the hands.").arg(qs(typed)));
+    return;
+  }
+  // Over whatever the field held, as an edit that Ctrl+Z takes back.
+  newAlgEdit_->selectAll();
+  newAlgEdit_->insert(qs(text));
+  newAlgEdit_->setFocus();
+  emit message(tr("Respelled for the hands: press Enter to add it."));
 }
 
 void LibraryPage::addAlg() {
@@ -365,8 +451,27 @@ void LibraryPage::addAlg() {
   if (!c || text.empty()) {
     return;
   }
-  if (std::find(c->algs.begin(), c->algs.end(), text) != c->algs.end()) {
-    emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(text)));
+  if (hasAlg(c->algs, text)) {
+    // The same turns spelled otherwise (as Respell for hands may give):
+    // replaced in place if the user says so, as one undoable edit.
+    auto same = std::ranges::find_if(c->algs, [&](const std::string &a) {
+      return hasAlg(std::vector<std::string>{a}, text);
+    });
+    if (same == c->algs.end() || labAlgKey(*same) == labAlgKey(text)) {
+      emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(text)));
+      return;
+    }
+    const auto row = static_cast<int>(same - c->algs.begin());
+    if (!askReplaceAlg(this, tr("Replace alg"), qs(*same), qs(text))) {
+      return;
+    }
+    QStringList texts;
+    for (const std::string &a : c->algs) {
+      texts << qs(a);
+    }
+    texts[row] = qs(text);
+    newAlgEdit_->clear();
+    storeAlgTexts(tr("Replace alg"), editor_.caseId, texts, row);
     return;
   }
   // Failing algs are kept, with a warning: the check shows what's wrong.

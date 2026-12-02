@@ -39,8 +39,16 @@ void removeObsolete() {
         // Timed tabs.
         "eocross/drill", "eocross/bad", "eocross/axes", "eocross/limit",
         "f2l/drill", "f2l/stage", "f2l/slot", "f2l/context", "tsle/drill",
-        "tsle/allCases", "tsle/slot"}) {
+        "tsle/allCases", "tsle/slot",
+        // F2L's last-slot choice, before it had the EO setting.
+        "f2l/leave"}) {
     q.remove(key);
+  }
+  // What TSLE mode saved before it was removed: its tab, scope, cube
+  // choice, slots and view, and its page's side panel and splitters.
+  for (const char *group : {"tsle", "ui/view/tsle", "window/sideHidden/tsle",
+                            "window/splitters/tsle"}) {
+    q.remove(group);
   }
 }
 

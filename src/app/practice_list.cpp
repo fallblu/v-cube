@@ -46,7 +46,7 @@ PracticeTries &tabTries(PracticeData &data, PracticeTab tab) {
 
 PracticeList::PracticeList(PracticeData &practice, const AppSettings &settings,
                            QWidget *parent)
-    : QWidget(parent), data_(practice), settings_(settings),
+    : QWidget(parent), data_(&practice), settings_(settings),
       sittingStart_(unixNow()) {
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
@@ -72,7 +72,7 @@ PracticeList::PracticeList(PracticeData &practice, const AppSettings &settings,
 }
 
 const PracticeTries &PracticeList::tries() const {
-  return tabTries(std::as_const(data_), view_.tab);
+  return tabTries(std::as_const(*data_), view_.tab);
 }
 
 QString PracticeList::clock(std::int64_t ms) const {
@@ -83,6 +83,7 @@ void PracticeList::fill(const View &view, const std::vector<Row> &rows) {
   view_ = view;
   QSignalBlocker block(tree_);
   tree_->clear();
+  rowData_.clear();
   QStringList headers;
   switch (view_.tab) {
   case PracticeTab::Learn:
@@ -122,6 +123,9 @@ void PracticeList::fill(const View &view, const std::vector<Row> &rows) {
                                     : new QTreeWidgetItem(section);
     row->setData(0, kKeyRole, qs(r.key));
     row->setData(0, kCardRole, view_.cards);
+    if (r.data) {
+      rowData_[r.key] = r.data;
+    }
     row->setText(0, r.name);
     if (!r.icon.isNull()) {
       row->setIcon(0, r.icon);
@@ -145,8 +149,8 @@ void PracticeList::fillRow(QTreeWidgetItem *row, std::int64_t now,
     return;
   }
   if (row->data(0, kCardRole).toBool()) {
-    auto it = data_.cards.find(key);
-    const SrsCard card = it == data_.cards.end() ? SrsCard{} : it->second.card;
+    auto it = data_->cards.find(key);
+    const SrsCard card = it == data_->cards.end() ? SrsCard{} : it->second.card;
     const bool fresh = card.state == CardState::New || isQueued(card);
     QString status;
     if (fresh) {
@@ -163,9 +167,13 @@ void PracticeList::fillRow(QTreeWidgetItem *row, std::int64_t now,
     row->setForeground(1, status == tr("due") ? QBrush(kWarnColour) : muted);
     return;
   }
-  const PracticeTries &all = tries();
-  auto it = all.find(view_.tab == PracticeTab::Timed ? timedKey(view_.cube, key)
-                                                     : key);
+  auto from = rowData_.find(key);
+  const PracticeTries &all =
+      from == rowData_.end() ? tries() : tabTries(*from->second, view_.tab);
+  auto it =
+      all.find(view_.tab == PracticeTab::Timed     ? timedKey(view_.cube, key)
+               : view_.tab == PracticeTab::Untimed ? untimedKey(view_.cube, key)
+                                                   : key);
   const PracticeSummary s =
       it == all.end() ? PracticeSummary{} : summarize(it->second);
   row->setText(1, s.tries ? QString::number(s.tries) : kNoValue);
@@ -214,7 +222,7 @@ void PracticeList::showSummary(const std::vector<std::string> &pool,
   if (tab == PracticeTab::Learn) {
     if (!pool.empty()) {
       PracticeWaiting w =
-          practiceWaiting(pool, data_.cards, unixNow(), localDayStart(),
+          practiceWaiting(pool, data_->cards, unixNow(), localDayStart(),
                           localDayEnd(), settings_.srs);
       line = tr("<b>%1</b> due · %2 new left today · %3 of %4 learned")
                  .arg(w.due)
@@ -279,6 +287,8 @@ void PracticeList::clear() {
     return;
   }
   const PracticeTab tab = view_.tab;
+  const QString cube =
+      view_.cube == CubeKind::Physical ? tr("physical") : tr("virtual");
   const QString what =
       tab == PracticeTab::Learn
           ? tr("Forget every %1 card? The cases start as new again (the "
@@ -287,20 +297,21 @@ void PracticeList::clear() {
       : tab == PracticeTab::Inspection
           ? tr("Delete every Inspection try of %1?").arg(view_.step)
       : tab == PracticeTab::Untimed
-          ? tr("Delete every Untimed solve of %1?").arg(view_.step)
+          ? tr("Delete every Untimed %1 solve on the %2 cube?")
+                .arg(view_.step, cube)
           : tr("Delete every timed %1 attempt on the %2 cube?")
-                .arg(view_.step, view_.cube == CubeKind::Physical
-                                     ? tr("physical")
-                                     : tr("virtual"));
+                .arg(view_.step, cube);
   if (QMessageBox::question(this, "v-cube", what) != QMessageBox::Yes) {
     return;
   }
   if (tab == PracticeTab::Learn) {
-    data_.cards.clear();
+    data_->cards.clear();
   } else if (tab == PracticeTab::Timed) {
-    clearTimed(data_.timed, view_.cube);
+    clearTimed(data_->timed, view_.cube);
+  } else if (tab == PracticeTab::Untimed) {
+    clearUntimed(data_->learn, view_.cube);
   } else {
-    tabTries(data_, tab).clear(); // Inspection's or Untimed's
+    data_->inspection.clear();
   }
   refresh();
   emit cleared();

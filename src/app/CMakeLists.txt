@@ -70,7 +70,6 @@ add_library(vcube_gui STATIC
   timer_sessions.cpp
   today_page.cpp
   train_keys.cpp
-  tsle_page.cpp
   ui_state.cpp
   untimed_page.cpp
   widgets.cpp

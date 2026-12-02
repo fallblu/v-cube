@@ -22,8 +22,7 @@ using namespace vcube;
 using namespace vcube::testing;
 
 TEST_CASE("built-in sets load with the expected cases and no algs") {
-  std::map<std::string, int> expected = {
-      {"pll", 21}, {"oll", 57}, {"2look-oll", 10}, {"2look-pll", 6}};
+  std::map<std::string, int> expected = {{"ocll", 7}, {"oll", 57}, {"pll", 21}};
   for (const QString &file : QDir(kBuiltins).entryList({"*.json"})) {
     QString error;
     auto set = readAlgSetFile(kBuiltins + "/" + file, &error);
@@ -156,7 +155,8 @@ TEST_CASE("built-in cases keep their last layer on top whatever the main "
           CHECK(left.edgesMisplaced[1] + left.edgesFlipped[1] == 0);
           CHECK(left.edgesMisplaced[2] + left.edgesFlipped[2] == 0);
           // The alg as shown solves the case as shown with no U first.
-          CHECK(fitAlg(a.display, parseAlgOrEmpty(a.mainAlg), free,
+          REQUIRE(a.shown);
+          CHECK(fitAlg(a.display, parseAlgOrEmpty(a.shown->rest), free,
                        set->aufAfter ? Aufs::After : Aufs::None));
           // Adding more algs leaves the case shown as its first alg has it.
           withAlgs.algs.push_back(alg);
@@ -192,7 +192,9 @@ TEST_CASE("a tilted Aa perm alg shows the case the usual way up") {
   REQUIRE(aa);
   CaseAnalysis a = analyzeCase(set, *group, *aa);
   REQUIRE(a.main);
-  CHECK(a.mainAlg == "x R' U R' D2 R U' R' D2 R2 x'");
+  REQUIRE(a.shown);
+  CHECK(a.shown->prefix.empty());
+  CHECK(a.shown->rest == "x R' U R' D2 R U' R' D2 R2 x'");
   // Three U-layer corners cycle; nothing else moves.
   Unsolved left = unsolvedPieces(a.display, PieceMask{});
   CHECK(left.cornersMisplaced[0] == 3);
@@ -233,20 +235,20 @@ TEST_CASE("library installs built-ins once and saves changes") {
   {
     AlgLibrary lib = loadedLibrary(tmp.path());
     CHECK(lib.errors().isEmpty());
-    REQUIRE(lib.sets().size() == 4);
-    CHECK(lib.sets()[0].id == "pll");
+    REQUIRE(lib.sets().size() == 3);
+    CHECK(lib.sets()[0].id == "ocll");
     lib.find("pll")->findCase("T")->algs.push_back(
         "R U R' U' R' F R2 U' R' U' R U R' F'");
     lib.save(*lib.find("pll"));
-    lib.remove("2look-pll");
+    lib.remove("ocll");
     lib.progress("pll")["T"].record({100, 1500, false});
     lib.saveProgress("pll");
   }
   AlgLibrary lib = loadedLibrary(tmp.path());
-  CHECK(lib.sets().size() == 3); // removed built-in stays removed
+  CHECK(lib.sets().size() == 2); // removed built-in stays removed
   // Its file was moved aside, not deleted.
   CHECK(QDir(lib.deletedDirectory())
-            .entryList({"2look-pll.*.json"}, QDir::Files)
+            .entryList({"ocll.*.json"}, QDir::Files)
             .size() == 1);
   CHECK(lib.find("pll")->findCase("T")->algs.size() == 1);
   CHECK(lib.progress("pll")["T"].attempts.size() == 1);
@@ -510,7 +512,7 @@ TEST_CASE("a stray copy of a set file never overwrites the set") {
   REQUIRE(lib.errors().size() == 1);
   CHECK(lib.errors().front().contains("pll - Copy.json"));
   CHECK(lib.find("pll")->name == "PLL");
-  CHECK(lib.sets().size() == 4);
+  CHECK(lib.sets().size() == 3);
   lib.find("pll")->findCase("T")->algs.push_back("R U R' U' R' F R2 U' R' U' "
                                                  "R U R' F'");
   REQUIRE(lib.save(*lib.find("pll")));
@@ -561,7 +563,7 @@ TEST_CASE("set ids that differ only in case or punctuation are one set") {
   REQUIRE(lib.find("zz-f2l"));
   CHECK(lib.find("zz-f2l")->name == "Mine");
   CHECK(lib.pathFor("zz-f2l") == tmp.filePath("zz-f2l.json"));
-  CHECK(lib.sets().size() == 5);
+  CHECK(lib.sets().size() == 4);
   lib.progress("zz-f2l")["T"].record({100, 1500, false});
   REQUIRE(lib.saveProgress("zz-f2l"));
   REQUIRE(lib.save(*lib.find("zz-f2l")));
@@ -601,7 +603,7 @@ TEST_CASE("of two files with one set id, one loads and the other is named") {
     CHECK(lib.errors().front().contains("\"mine\""));
     CHECK(lib.find("mine")->name == "Mine");
     CHECK(lib.pathFor("mine") == tmp.filePath("mine.json"));
-    CHECK(lib.sets().size() == 5);
+    CHECK(lib.sets().size() == 4);
   }
   // Neither named for the id: the first by name loads, and saving it
   // leaves the other alone.
@@ -731,13 +733,13 @@ TEST_CASE("a lost install marker doesn't bring deleted built-ins back") {
   QTemporaryDir tmp;
   {
     AlgLibrary lib = loadedLibrary(tmp.path());
-    REQUIRE(lib.remove("2look-pll"));
+    REQUIRE(lib.remove("ocll"));
   }
   REQUIRE(QFile::remove(tmp.filePath("installed-builtins.json")));
   AlgLibrary lib = loadedLibrary(tmp.path());
-  CHECK_FALSE(lib.find("2look-pll"));
+  CHECK_FALSE(lib.find("ocll"));
   REQUIRE(lib.errors().size() == 1);
-  CHECK(lib.errors().front().contains("2-look PLL"));
+  CHECK(lib.errors().front().contains("OCLL"));
   CHECK(lib.missingBuiltins().size() == 1);
   // The marker is written again, so it is said once.
   AlgLibrary again = loadedLibrary(tmp.path());
@@ -745,7 +747,7 @@ TEST_CASE("a lost install marker doesn't bring deleted built-ins back") {
   // A fresh library still gets every built-in.
   QTemporaryDir fresh;
   AlgLibrary first = loadedLibrary(fresh.path());
-  CHECK(first.sets().size() == 4);
+  CHECK(first.sets().size() == 3);
 }
 
 TEST_CASE("a new built-in never goes beside the user's set of its id") {
@@ -756,8 +758,7 @@ TEST_CASE("a new built-in never goes beside the user's set of its id") {
   mine.replace("\"name\": \"OLL\"", "\"name\": \"My OLL\"");
   REQUIRE(mine.contains("My OLL"));
   writeText(tmp.filePath("my-oll.json"), mine);
-  writeText(tmp.filePath("installed-builtins.json"),
-            R"(["pll", "2look-oll", "2look-pll"])");
+  writeText(tmp.filePath("installed-builtins.json"), R"(["pll", "ocll"])");
   AlgLibrary lib = loadedLibrary(tmp.path());
   CHECK_FALSE(QFile::exists(tmp.filePath("oll.json")));
   REQUIRE(lib.find("oll"));
@@ -1268,4 +1269,56 @@ TEST_CASE("a built-in set's file from a newer version is not restored over") {
   CHECK_FALSE(lib.find("pll-2"));
   CHECK(QFile::exists(path));
   CHECK(QFile::exists(tmp.filePath("progress/pll.json")));
+}
+
+TEST_CASE("the built-in sets are OCLL, OLL and PLL, in that order") {
+  QTemporaryDir tmp;
+  AlgLibrary lib = loadedLibrary(tmp.path());
+  CHECK(lib.builtinIds() == QStringList{"ocll", "oll", "pll"});
+  REQUIRE(lib.sets().size() == 3);
+  CHECK(lib.sets()[0].id == "ocll");
+  CHECK(lib.sets()[1].id == "oll");
+  CHECK(lib.sets()[2].id == "pll");
+  CHECK(lib.missingBuiltins().empty());
+}
+
+TEST_CASE("an installed 2-look set stays, as the user's own") {
+  QTemporaryDir tmp;
+  QByteArray old = readText(kBuiltins + "/ocll.json");
+  old.replace("\"id\": \"ocll\"", "\"id\": \"2look-oll\"");
+  REQUIRE(old.contains("2look-oll"));
+  REQUIRE(old.contains("\"builtin\": true"));
+  writeText(tmp.filePath("2look-oll.json"), old);
+  writeText(tmp.filePath("installed-builtins.json"),
+            R"(["ocll", "oll", "pll", "2look-oll", "2look-pll"])");
+  AlgLibrary lib = loadedLibrary(tmp.path());
+  REQUIRE(lib.find("2look-oll"));
+  CHECK_FALSE(lib.find("2look-oll")->builtin);
+  for (const AlgSet &m : lib.missingBuiltins()) {
+    CHECK(m.id != "2look-oll");
+  }
+}
+
+TEST_CASE("OCLL has the seven cases, each solved by its standard alg") {
+  auto set = readAlgSetFile(kBuiltins + "/ocll.json", nullptr);
+  REQUIRE(set);
+  CHECK(set->aufBefore);
+  CHECK(set->aufAfter);
+  std::map<std::string, std::string> standard = {
+      {"Sune", "R U R' U R U2 R'"},
+      {"Antisune", "R U2 R' U' R U' R'"},
+      {"H", "R U R' U R U' R' U R U2 R'"},
+      {"Pi", "R U2 R2 U' R2 U' R2 U2 R"},
+      {"U (Headlights)", "R2 D R' U2 R D' R' U2 R'"},
+      {"T", "r U R' U' r' F R F'"},
+      {"L (Bowtie)", "F' r U R' U' r' F R"}};
+  REQUIRE(set->groups.size() == 1);
+  CHECK(set->caseCount() == 7);
+  for (const AlgCase &c : set->groups.front().cases) {
+    INFO(c.name);
+    REQUIRE(standard.contains(c.name));
+    CHECK(checkAlg(c.state, standard.at(c.name),
+                   set->specFor(set->groups.front()).free, aufsOf(*set))
+              .passes());
+  }
 }

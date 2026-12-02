@@ -70,7 +70,7 @@ void start(LearnAttempt &a, const std::string &id, const char *text,
   a.begin(id, kind);
   FaceletCube f = caseFor(text);
   a.startLink({id, false, 0}, f, cubie(f));
-  a.setLinkAlgs({{text, {}}});
+  a.setLinkAlgs({{"", "", text, ""}});
   a.startTiming(10'000);
 }
 
@@ -407,7 +407,7 @@ TEST_CASE("learn: a reduction set grades each case passed on the way") {
   // b is due: graded too, in the same undo entry.
   FaceletCube f = caseFor("U R U' R'");
   a.startLink({"b", false, 0}, f, cubie(f));
-  a.setLinkAlgs({{"U R U' R'", {}}});
+  a.setLinkAlgs({{"", "", "U R U' R'", ""}});
   doMoves(a, "U R U' R'");
   REQUIRE(endAt(a, LinkEnd::Solved, 13'000, set.grading(true)));
   CHECK(a.links().back().note == LearnLink::Note::Graded);

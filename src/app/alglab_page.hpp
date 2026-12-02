@@ -70,6 +70,13 @@ public:
   void librarySetsChanged(const QString &) override;
   // Shows a set's case.
   void selectCase(const QString &setId, const QString &caseId);
+  // The case picture's facelets as drawn (for tests): the case as the
+  // current alg sees it.
+  const FaceletCube &pictureShown() const { return pictureShown_; }
+  // For tests: generated algs wait to be respelled until the search is
+  // stopped, and how many found algs are waiting to be added.
+  void holdSpellingForTests(bool hold) { holdSpelling_ = hold; }
+  int spellingBacklog() const { return spellingBacklog_; }
   // Changes a set case's algs (as Library's undoable edit, which the window
   // sets up); false if it couldn't be saved.
   using AlgEditor =
@@ -140,6 +147,10 @@ private:
   std::unordered_map<std::string, double> scoreCache_;
   // What each alg of the case shown does to it (see CandidateCache).
   CandidateCache candidateCache_;
+  FollowedAlg follow_;
+  FaceletCube pictureShown_;
+  std::atomic<bool> holdSpelling_ = false;
+  std::atomic<int> spellingBacklog_ = 0;
   // The case the table is of, and how many of its candidateRows() it has
   // (shown or hidden).
   std::optional<LabCaseKey> tableCase_;
@@ -180,6 +191,13 @@ private:
   void addTableRows(const std::vector<CandidateRow> &rows, std::size_t from,
                     TableFill &fill, const QString *selected);
   void updateGrips();
+  // The alg shown in the grips: the one with the cursor, selected.
+  std::string currentAlg() const;
+  // The picture and the algs' texts follow the current alg (the main alg
+  // when none is). `follow_` is what they follow.
+  FollowedAlg followFor(const std::string &selected) const;
+  void refreshFollow();
+  void selectionChanged();
   std::vector<std::string> selectedAlgs() const;
   const ErgoProfile &profile() const;
 
@@ -197,6 +215,7 @@ private:
   void addToSet(SetAlg how);
   void addToSession();
   void removeCandidates();
+  void respellCandidates();
   void clearTimes();
   void tableMenu(const QPoint &at);
 

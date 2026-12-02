@@ -208,7 +208,12 @@ bool AlgFollower::onAlg() const {
 bool AlgFollower::finished() const {
   return !opening_ &&
          std::any_of(paths_.begin(), paths_.end(), [](const Path &p) {
-           return p.alive && p.transit == 0 && p.at + 1 == p.states.size();
+           // Once only U turns are left, at the state the alg ends at: its
+           // last U turns and the AUF after them may come to nothing, as
+           // "R U R' U (U')" does.
+           return p.alive && p.transit == 0 &&
+                  (p.at + 1 == p.states.size() ||
+                   (p.at >= p.tail && p.states[p.at] == p.states.back()));
          });
 }
 

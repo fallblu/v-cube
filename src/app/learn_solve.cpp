@@ -297,7 +297,7 @@ void LearnPage::buildGuide() {
   if (!current_ || !guided() || !link || link->algs.empty()) {
     return;
   }
-  AlgGuide guide(parseAlgOrEmpty(link->algs.front().text), link->start);
+  AlgGuide guide(parseAlgOrEmpty(link->algs.front().moves()), link->start);
   if (!guide.empty()) {
     guide_ = std::move(guide);
   }
@@ -755,8 +755,9 @@ void LearnPage::showFamily() {
     cases.push_back({caseDiagram(id, info->display, 84,
                                  colourMapOf(settings_.neutrality.main)),
                      qs(c->name),
-                     info->passing.empty() ? tr("no alg")
-                                           : qs(info->mainAlg).toHtmlEscaped(),
+                     info->passing.empty()
+                         ? tr("no alg")
+                         : qs(c->algs[*info->shownAlg]).toHtmlEscaped(),
                      id == current_->caseId});
   }
   stage_->showFamily(cases);
