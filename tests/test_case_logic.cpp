@@ -83,23 +83,23 @@ TEST_CASE("algs are fitted with the AUFs they need") {
   CHECK(withAufs("R U R'", {3, 2}) == "(U') R U R' (U2)");
 }
 
-TEST_CASE("written U turns join the AUFs they sit next to") {
-  // A written AUF and a fitted one read as one turn.
-  CHECK(withAufs("(U2) L U2 L'", {3, 0}) == "(U) L U2 L'");
-  CHECK(withAufs("U R U' R'", {1, 0}) == "(U2) R U' R'");
-  CHECK(withAufs("(U) R U R'", {3, 0}) == "R U R'");
-  CHECK(withAufs("U U2 R", {2, 0}) == "(U) R");
-  // ...and at the end, when the alg needs a U turn after it.
-  CHECK(withAufs("R U R' U'", {0, 1}) == "R U R'");
-  CHECK(withAufs("R U R' (U2)", {0, 3}) == "R U R' (U)");
-  // Without a fitted AUF on that side the alg is left as written.
+TEST_CASE("AUFs are written beside the alg's own U turns") {
+  // A fitted AUF is a note of its own: U turns the alg was written with
+  // are kept as they are.
+  CHECK(withAufs("U (R U' R')", {1, 0}) == "(U) U (R U' R')");
+  CHECK(withAufs("(U2) L U2 L'", {3, 0}) == "(U') (U2) L U2 L'");
+  CHECK(withAufs("U R U' R'", {1, 0}) == "(U) U R U' R'");
+  CHECK(withAufs("(U) R U R'", {3, 0}) == "(U') (U) R U R'");
+  CHECK(withAufs("U U2 R", {2, 0}) == "(U2) U U2 R");
+  // ...and at the end.
+  CHECK(withAufs("R U R' U'", {0, 1}) == "R U R' U' (U)");
+  CHECK(withAufs("R U R' (U2)", {0, 3}) == "R U R' (U2) (U')");
+  // Without a fitted AUF the alg is left as written.
   CHECK(withAufs("(U2) L U2 L' U", {0, 0}) == "(U2) L U2 L' U");
   CHECK(withAufs("(U2) L U2 L'", {0, 2}) == "(U2) L U2 L' (U2)");
-  // Moves that aren't only U turns stay, as do algs of U turns alone.
   CHECK(withAufs("U'D R", {1, 0}) == "(U) U'D R");
   CHECK(withAufs("U2", {1, 0}) == "(U) U2");
-  // Text after a commutator can't be split, but leading U turns join.
-  CHECK(withAufs("U [R, U] U", {1, 1}) == "(U2) [R, U] U (U)");
+  CHECK(withAufs("U [R, U] U", {1, 1}) == "(U) U [R, U] U (U)");
 }
 
 TEST_CASE("AUFs are written outside an alg's comments") {
@@ -107,14 +107,14 @@ TEST_CASE("AUFs are written outside an alg's comments") {
   CHECK(withAufs("R U R' // sexy", {0, 1}) == "R U R' (U) // sexy");
   CHECK(withAufs("R U R' // sexy", {3, 2}) == "(U') R U R' (U2) // sexy");
   CHECK(withAufs("R U R' // sexy", {0, 0}) == "R U R' // sexy");
-  // A comment's words are no moves: its U isn't a U turn to join.
+  // A comment's words are no moves: the AUF goes before the comment.
   CHECK(withAufs("R U R' // then U", {0, 1}) == "R U R' (U) // then U");
-  CHECK(withAufs("R U R' U // then U", {0, 1}) == "R U R' (U2) // then U");
-  CHECK(withAufs("U // U first\nR U R'", {1, 0}) == "(U2) // U first\nR U R'");
+  CHECK(withAufs("R U R' U // then U", {0, 1}) == "R U R' U (U) // then U");
+  CHECK(withAufs("U // U first\nR U R'", {1, 0}) == "(U) U // U first\nR U R'");
   // Moves on the lines after a comment are still the alg's.
   CHECK(withAufs("R U // one\nR' U' // two", {0, 2}) ==
-        "R U // one\nR' (U) // two");
-  CHECK(withAufs("(R U // (in\nR') U2", {0, 1}) == "(R U // (in\nR') (U')");
+        "R U // one\nR' U' (U2) // two");
+  CHECK(withAufs("(R U // (in\nR') U2", {0, 1}) == "(R U // (in\nR') U2 (U)");
   CHECK(withAufs("R U R'//sexy", {0, 1}) == "R U R' (U) //sexy");
   for (const std::string alg :
        {"R U R' // sexy", "R U // one\nR' U' // then U", "U R U' R' // U"}) {
@@ -134,7 +134,7 @@ TEST_CASE("AUFs are written outside an alg's comments") {
   }
 }
 
-TEST_CASE("the joined AUFs still solve the case") {
+TEST_CASE("the written AUFs still solve the case") {
   PieceMask ll = *parseFree("LL:p LLC:o");
   CubieCube s = stateSolvedBy(parseAlgOrEmpty("(U2) L U2 L'"));
   // The same case seen a U turn later.
@@ -143,7 +143,7 @@ TEST_CASE("the joined AUFs still solve the case") {
   auto fit = fitAlg(later, parseAlgOrEmpty(alg), ll);
   REQUIRE(fit);
   std::string shown = withAufs(alg, *fit);
-  CHECK(shown == "(U) L U2 L'");
+  CHECK(shown == "(U') (U2) L U2 L'");
   CHECK(withinMask(testing::after(later, parseAlgOrEmpty(shown)), ll));
 }
 
@@ -554,16 +554,17 @@ TEST_CASE("alg checks respect the step and the set's AUF settings") {
 
 namespace {
 
-// The main alg written as `prefix + base` for a case that `prefix + base`
-// solves exactly; checks the display orientation strips the prefix.
+// The alg written as `prefix + base` for a case that it solves exactly;
+// checks the view of the case takes the prefix off the typed text.
 void checkDisplay(const std::string &prefix, const std::string &base,
                   const PieceMask &free) {
   INFO(prefix << " | " << base);
-  std::string main = prefix.empty() ? base : prefix + " " + base;
-  CubieCube canonical = stateSolvedBy(parseAlgOrEmpty(main));
-  auto d = displayOrientation(canonical, main, free, Aufs::Both);
+  std::string alg = prefix.empty() ? base : prefix + " " + base;
+  CubieCube canonical = stateSolvedBy(parseAlgOrEmpty(alg));
+  auto d = algView(canonical, alg, free, Aufs::Both);
   REQUIRE(d);
-  CHECK(d->alg == base);
+  CHECK(d->rest == base);
+  CHECK(d->prefix + d->rest == alg);
   // The alg without its prefix solves the case as shown, with no U turn
   // before (or after) it.
   auto fit = fitAlg(d->state, parseAlgOrEmpty(base), free, Aufs::None);
@@ -575,7 +576,7 @@ void checkDisplay(const std::string &prefix, const std::string &base,
 
 } // namespace
 
-TEST_CASE("cases are shown from the angle their main alg starts from") {
+TEST_CASE("cases are shown from the angle their alg starts from") {
   PieceMask none;
   PieceMask oll = *parseFree("LL:p");
   const std::string t = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -583,7 +584,7 @@ TEST_CASE("cases are shown from the angle their main alg starts from") {
   const std::string sune = "R U R' U R U2 R'";
   const std::string t45 = "F R U R' U' F'";
   for (const char *prefix :
-       {"", "y", "y'", "y2", "U", "U'", "U2", "y U", "(U2) y'", "U y2"}) {
+       {"", "y", "y'", "y2", "U", "U'", "U2", "y U", "U2 y'", "U y2"}) {
     checkDisplay(prefix, t, none);
     checkDisplay(prefix, jb, none);
     checkDisplay(prefix, sune, oll);
@@ -591,24 +592,26 @@ TEST_CASE("cases are shown from the angle their main alg starts from") {
   }
   // Without a prefix the stored case is kept as it is.
   CubieCube tperm = stateSolvedBy(parseAlgOrEmpty(t));
-  auto d = displayOrientation(tperm, t, none, Aufs::Both);
+  auto d = algView(tperm, t, none, Aufs::Both);
   REQUIRE(d);
   CHECK(d->state == tperm);
-  CHECK(d->alg == t);
+  CHECK(d->prefix.empty());
+  CHECK(d->rest == t);
   // A case stored at another angle is turned so the alg needs no U first.
   CubieCube turned = tperm * uTurn(2);
-  d = displayOrientation(turned, t, none, Aufs::Both);
+  d = algView(turned, t, none, Aufs::Both);
   REQUIRE(d);
-  CHECK(d->alg == t);
+  CHECK(d->rest == t);
   CHECK(fitAlg(d->state, parseAlgOrEmpty(t), none, Aufs::After));
   // Leading U turns are part of the alg when the set doesn't turn U first.
   CubieCube uSetup = stateSolvedBy(parseAlgOrEmpty("U " + t));
-  d = displayOrientation(uSetup, "U " + t, none, Aufs::After);
+  d = algView(uSetup, "U " + t, none, Aufs::After);
   REQUIRE(d);
-  CHECK(d->alg == "U " + t);
+  CHECK(d->prefix.empty());
+  CHECK(d->rest == "U " + t);
   CHECK(d->state == uSetup);
-  // Algs that don't solve the case give no orientation.
-  CHECK_FALSE(displayOrientation(tperm, sune, none, Aufs::Both));
+  // Algs that don't solve the case give no view.
+  CHECK_FALSE(algView(tperm, sune, none, Aufs::Both));
   // Tilting rotations stay in the alg: the case is still shown with its
   // last layer on top, turned only by the leading y.
   for (const char *prefix : {"", "y", "y2 U"}) {
@@ -616,15 +619,65 @@ TEST_CASE("cases are shown from the angle their main alg starts from") {
         std::string(prefix) + (*prefix ? " " : "") + "x R' U R' D2 R U' x'";
     INFO(alg);
     CubieCube s = stateSolvedBy(parseAlgOrEmpty(alg));
-    d = displayOrientation(s, alg, oll, Aufs::Both);
+    d = algView(s, alg, oll, Aufs::Both);
     REQUIRE(d);
-    CHECK(d->alg == "x R' U R' D2 R U' x'");
+    CHECK(d->rest == "x R' U R' D2 R U' x'");
   }
   // Notation is kept as written.
-  d = displayOrientation(stateSolvedBy(parseAlgOrEmpty("y (R U R' U')3")),
-                         "y (R U R' U')3", none, Aufs::Both);
+  d = algView(stateSolvedBy(parseAlgOrEmpty("y (R U R' U')3")),
+              "y (R U R' U')3", none, Aufs::Both);
   REQUIRE(d);
-  CHECK(d->alg == "(R U R' U')3");
+  CHECK(d->prefix == "y ");
+  CHECK(d->rest == "(R U R' U')3");
+}
+
+TEST_CASE("an alg's view needs no AUF before it") {
+  PieceMask none;
+  const std::string t = "R U R' U' R' F R2 U' R' U' R U R' F'";
+  CubieCube tperm = stateSolvedBy(parseAlgOrEmpty(t));
+  for (int auf : kAufOrder) {
+    INFO(auf);
+    CubieCube stored = tperm * uTurn(auf);
+    auto fit = fitAlg(stored, parseAlgOrEmpty(t), none, Aufs::Both);
+    REQUIRE(fit);
+    CHECK(fit->before == (4 - auf) % 4);
+    auto view = algView(stored, t, none, Aufs::Both);
+    REQUIRE(view);
+    CHECK(view->prefix.empty());
+    CHECK(view->rest == t);
+    CHECK(fitAlg(view->state, parseAlgOrEmpty(t), none, Aufs::Both)->before ==
+          0);
+  }
+}
+
+TEST_CASE("an alg's leading y is greyed, not taken off the typed text") {
+  PieceMask none;
+  const std::string alg = "y' R U R' U'";
+  auto view =
+      algView(stateSolvedBy(parseAlgOrEmpty(alg)), alg, none, Aufs::Both);
+  REQUIRE(view);
+  CHECK(view->prefix == "y' ");
+  CHECK(view->rest == "R U R' U'");
+  CHECK(fitAlg(view->state, parseAlgOrEmpty(view->rest), none, Aufs::Both)
+            ->before == 0);
+}
+
+TEST_CASE("a leading part inside brackets is left in the alg") {
+  PieceMask none;
+  for (const std::string alg : {"(y U) R U R'", "[y: R U R']"}) {
+    INFO(alg);
+    // Stored a U turn on from where the alg starts.
+    CubieCube stored = stateSolvedBy(parseAlgOrEmpty(alg)) * uTurn(1);
+    auto fit = fitAlg(stored, parseAlgOrEmpty(alg), none, Aufs::Both);
+    REQUIRE(fit);
+    REQUIRE(fit->before != 0);
+    auto view = algView(stored, alg, none, Aufs::Both);
+    REQUIRE(view);
+    CHECK(view->prefix.empty());
+    CHECK(view->rest == alg);
+    // Only the AUF is done to the case.
+    CHECK(view->state == stored * uTurn(fit->before));
+  }
 }
 
 TEST_CASE("case analysis picks the first passing alg as the main alg") {
@@ -638,16 +691,54 @@ TEST_CASE("case analysis picks the first passing alg as the main alg") {
   CHECK(a.checks[1].parseError);
   CHECK(a.passing == std::vector<std::size_t>{2, 3});
   CHECK(a.main == 2u);
+  CHECK(a.shownAlg == 2u);
   CHECK(a.failing() == 2);
-  CHECK(a.mainAlg == "R U R' U R U2 R'");
-  CHECK(fitAlg(a.display, parseAlgOrEmpty(a.mainAlg), set.spec.free,
+  REQUIRE(a.shown);
+  CHECK(a.shown->prefix == "y ");
+  CHECK(a.shown->rest == "R U R' U R U2 R'");
+  CHECK(a.shown->state == a.display);
+  CHECK(fitAlg(a.display, parseAlgOrEmpty(a.shown->rest), set.spec.free,
                Aufs::After));
   // No passing alg: the stored case, no main alg.
   sune.algs = {"R U Q"};
   a = analyzeCase(set, set.groups[0], sune);
   CHECK_FALSE(a.main);
+  CHECK_FALSE(a.shown);
+  CHECK_FALSE(a.shownAlg);
   CHECK(a.display == sune.state);
-  CHECK(a.mainAlg.empty());
+}
+
+TEST_CASE("the case is shown as the selected alg starts") {
+  // A Ua perm stored for one alg, and another alg that starts from a
+  // different side of it.
+  const std::string ua = "R U' R U R U R U' R' U' R2";
+  const std::string other = "R U R' U R' U' R2 U' R' U R' U R";
+  AlgSet set;
+  set.id = "pll";
+  CaseGroup g{"Cases", std::nullopt, {}};
+  g.cases.push_back({"ua", "Ua", stateSolvedBy(parseAlgOrEmpty(ua)), {}});
+  set.groups.push_back(g);
+  AlgCase &c = set.groups[0].cases[0];
+  c.algs = {ua, other};
+  CaseAnalysis first = analyzeCase(set, set.groups[0], c, 0);
+  REQUIRE(first.passing.size() == 2);
+  REQUIRE(first.checks[1].fit);
+  const int between = first.checks[1].fit->before;
+  REQUIRE(between != 0);
+  CHECK(first.checks[0].fit->before == 0);
+  CaseAnalysis second = analyzeCase(set, set.groups[0], c, 1);
+  CHECK(second.shownAlg == 1u);
+  CHECK(second.main == 0u);
+  REQUIRE(second.checks[1].fit);
+  REQUIRE(second.checks[0].fit);
+  CHECK(second.checks[1].fit->before == 0);
+  CHECK(describeCheck(second.checks[1]) == "13 moves");
+  CHECK(second.checks[0].fit->before == (4 - between) % 4);
+  CHECK(second.display != first.display);
+  // Nothing selected, or an alg that fails: the main alg.
+  CHECK(analyzeCase(set, set.groups[0], c).display == first.display);
+  c.algs.push_back("R U Q");
+  CHECK(analyzeCase(set, set.groups[0], c, 2).shownAlg == 0u);
 }
 
 TEST_CASE("a step not done says whether a U turn is missing") {

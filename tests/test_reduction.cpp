@@ -136,21 +136,22 @@ TEST_CASE("alg text is mirrored move by move", "[reduction]") {
   }
 }
 
-TEST_CASE("a step's U turns join the U turn before it", "[reduction]") {
+TEST_CASE("a step's U turn is written beside its own U turns", "[reduction]") {
   CHECK(withAufBefore("U (R U' R')", 0) == "U (R U' R')");
-  CHECK(withAufBefore("U (R U' R')", 1) == "U2 (R U' R')");
-  CHECK(withAufBefore("U (R U' R')", 3) == "(R U' R')");
+  CHECK(withAufBefore("U (R U' R')", 1) == "(U) U (R U' R')");
+  CHECK(withAufBefore("U (R U' R')", 3) == "(U') U (R U' R')");
   CHECK(withAufBefore("(R U R')", 2) == "U2 (R U R')");
-  CHECK(withAufBefore("(U) R U R'", 2) == "(U') R U R'");
+  CHECK(withAufBefore("(U) R U R'", 2) == "(U2) (U) R U R'");
   CHECK(withAufBefore("R U R'", 0) == "R U R'");
   CHECK(withAufBefore("U2", 1) == "(U) U2");
-  // A comment is no part of the step: its U isn't a turn, and it stays
-  // at the end.
+  // A comment is no part of the step: it stays at the end.
   CHECK(withAufBefore("U (R U' R') // U first", 1) ==
-        "U2 (R U' R') // U first");
-  CHECK(withAufBefore("U (R U' R') // U first", 3) == "(R U' R') // U first");
+        "(U) U (R U' R') // U first");
   CHECK(withAufBefore("R U R' // sexy", 2) == "(U2) R U R' // sexy");
   CHECK(withAufBefore("U2 // only", 1) == "(U) U2 // only");
+  CHECK(aufBeforeText("(R U R')", 2) == "U2 ");
+  CHECK(aufBeforeText("U (R U' R')", 3) == "(U') ");
+  CHECK(aufBeforeText("R U R'", 0).empty());
 }
 
 TEST_CASE("a step passes by stopping at another case", "[reduction]") {
@@ -291,8 +292,8 @@ TEST_CASE("cases that don't depend on the slot keep their algs",
         algsFor(set, set.groups[0], sune, analyzeCase(set, set.groups[0], sune),
                 *view, cube, world);
     REQUIRE(algs.size() == 1);
-    CHECK(algs[0].text.find('L') == std::string::npos);
-    CHECK(stepSolved(done(cube, algs[0].text), mirrorMask(free, world)));
+    CHECK(algs[0].moves().find('L') == std::string::npos);
+    CHECK(stepSolved(done(cube, algs[0].moves()), mirrorMask(free, world)));
   }
   // A step that stops at one is followed by the alg as it is written:
   // three mirrored left-right is a left-hand trigger, then the case that
@@ -359,7 +360,7 @@ TEST_CASE("a follower fed by algsFor follows mirrored and reducing steps",
       REQUIRE(algs.size() == 1);
       std::vector<Alg> parsed;
       for (const ViewAlg &a : algs) {
-        parsed.push_back(parseAlgOrEmpty(a.text));
+        parsed.push_back(parseAlgOrEmpty(a.moves()));
       }
       // Done as shown, the alg is followed to its end.
       AlgFollower f(cube.toFacelets(), parsed);
@@ -371,7 +372,7 @@ TEST_CASE("a follower fed by algsFor follows mirrored and reducing steps",
       CHECK_FALSE(f.leftAt());
       // A reducing step ends on the case it names, which algsFor then
       // feeds the follower for the next step.
-      CubieCube after = done(cube, algs[0].text);
+      CubieCube after = done(cube, algs[0].moves());
       if (algs[0].reducesTo.empty()) {
         CHECK(stepSolved(after, mirrorMask(free, world)));
         continue;
@@ -383,8 +384,8 @@ TEST_CASE("a follower fed by algsFor follows mirrored and reducing steps",
       std::vector<ViewAlg> nextAlgs = algsFor(
           set, group, nc, analyzeCase(set, group, nc), *next, after, world);
       REQUIRE_FALSE(nextAlgs.empty());
-      AlgFollower g(after.toFacelets(), {parseAlgOrEmpty(nextAlgs[0].text)});
-      for (Move m : parseAlgOrEmpty(nextAlgs[0].text)) {
+      AlgFollower g(after.toFacelets(), {parseAlgOrEmpty(nextAlgs[0].moves())});
+      for (Move m : parseAlgOrEmpty(nextAlgs[0].moves())) {
         g.move(m);
       }
       CHECK_FALSE(g.deviated());
@@ -402,7 +403,7 @@ TEST_CASE("a follower fed by algsFor follows mirrored and reducing steps",
   std::vector<Alg> algs;
   for (const ViewAlg &a : algsFor(set, group, one, analyzeCase(set, group, one),
                                   *view, cube, leftRight)) {
-    algs.push_back(parseAlgOrEmpty(a.text));
+    algs.push_back(parseAlgOrEmpty(a.moves()));
   }
   AlgFollower f(cube.toFacelets(), algs);
   for (Move m : parseAlgOrEmpty("R U' R'")) {
@@ -469,7 +470,7 @@ TEST_CASE("the algs a case is set up with follow however the AUF is done",
     REQUIRE(view);
     std::vector<Alg> algs;
     for (const ViewAlg &a : algsFor(set, group, c, analysis, *view, cube, {})) {
-      algs.push_back(parseAlgOrEmpty(a.text));
+      algs.push_back(parseAlgOrEmpty(a.moves()));
     }
     REQUIRE_FALSE(algs.empty());
     AlgFollower f(cube.toFacelets(), algs);
@@ -491,6 +492,10 @@ TEST_CASE("the algs a case is set up with follow however the AUF is done",
       // The AUF turned too far and put right.
       follow(cube, pre + " " + written + " " + post + " U U'");
       follow(cube, pre + " " + written + " " + aufText(after + 1) + " U'");
+      if (after == 3) {
+        // The alg's last U and the AUF after it come to nothing.
+        follow(cube, pre + " R U R' U' R' F R2 U' R' U' R U R' F'");
+      }
     }
   }
   // Another layer once only U turns are left still leaves the alg.
@@ -499,11 +504,40 @@ TEST_CASE("the algs a case is set up with follow however the AUF is done",
   REQUIRE(view);
   std::vector<Alg> algs;
   for (const ViewAlg &a : algsFor(set, group, c, analysis, *view, cube, {})) {
-    algs.push_back(parseAlgOrEmpty(a.text));
+    algs.push_back(parseAlgOrEmpty(a.moves()));
   }
   AlgFollower f(cube.toFacelets(), algs);
   for (Move m : parseAlgOrEmpty("R U R' U' R' F R2 U' R' U' R U R' F' U D")) {
     f.move(m);
   }
   CHECK(f.deviated());
+}
+
+TEST_CASE("the alg a case is shown for reads from where the cube starts",
+          "[reduction]") {
+  const std::string alg = "y R U R' U R U2 R'";
+  AlgSet set;
+  set.id = "pll";
+  CaseGroup g{"Cases", std::nullopt, {}};
+  g.cases.push_back(makeCase("sune", alg, alg));
+  set.groups.push_back(g);
+  const CaseGroup &group = set.groups[0];
+  const AlgCase &c = group.cases[0];
+  CaseAnalysis analysis = analyzeCase(set, group, c);
+  REQUIRE(analysis.shown);
+  for (int auf = 0; auf < 4; ++auf) {
+    INFO(auf);
+    // As Learn sets it up: the case as shown, seen from any side.
+    CubieCube cube = analysis.display * uTurn(auf);
+    std::optional<CaseView> view = seenCase(set, cube);
+    REQUIRE(view);
+    std::vector<ViewAlg> algs =
+        algsFor(set, group, c, analysis, *view, cube, {});
+    REQUIRE(algs.size() == 1);
+    // The y is greyed, the AUF a note before it.
+    CHECK(algs[0].prefix == "y ");
+    CHECK(algs[0].text == "R U R' U R U2 R'");
+    CHECK(algs[0].auf == (auf == 0 ? "" : "(" + aufText(4 - auf) + ") "));
+    CHECK(stepSolved(done(cube, algs[0].moves()), {}));
+  }
 }

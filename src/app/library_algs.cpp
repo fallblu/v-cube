@@ -155,8 +155,8 @@ void LibraryPage::loadCase() {
                   .arg(steps.join("  ·  "))
             : tr("Its steps don't reach the end: %1").arg(steps.join("  ·  ")));
   } else if (a && a->main) {
-    caseSummary_->setText(
-        tr("Shown as the main alg starts: %1").arg(qs(a->mainAlg)));
+    caseSummary_->setText(tr("Shown as the main alg starts: %1")
+                              .arg(qs(a->shown->prefix + a->shown->rest)));
   } else {
     caseSummary_->setText(c->algs.empty() ? tr("No algs yet.")
                                           : tr("No alg solves this case yet."));

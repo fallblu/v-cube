@@ -155,7 +155,8 @@ TEST_CASE("built-in cases keep their last layer on top whatever the main "
           CHECK(left.edgesMisplaced[1] + left.edgesFlipped[1] == 0);
           CHECK(left.edgesMisplaced[2] + left.edgesFlipped[2] == 0);
           // The alg as shown solves the case as shown with no U first.
-          CHECK(fitAlg(a.display, parseAlgOrEmpty(a.mainAlg), free,
+          REQUIRE(a.shown);
+          CHECK(fitAlg(a.display, parseAlgOrEmpty(a.shown->rest), free,
                        set->aufAfter ? Aufs::After : Aufs::None));
           // Adding more algs leaves the case shown as its first alg has it.
           withAlgs.algs.push_back(alg);
@@ -191,7 +192,9 @@ TEST_CASE("a tilted Aa perm alg shows the case the usual way up") {
   REQUIRE(aa);
   CaseAnalysis a = analyzeCase(set, *group, *aa);
   REQUIRE(a.main);
-  CHECK(a.mainAlg == "x R' U R' D2 R U' R' D2 R2 x'");
+  REQUIRE(a.shown);
+  CHECK(a.shown->prefix.empty());
+  CHECK(a.shown->rest == "x R' U R' D2 R U' R' D2 R2 x'");
   // Three U-layer corners cycle; nothing else moves.
   Unsolved left = unsolvedPieces(a.display, PieceMask{});
   CHECK(left.cornersMisplaced[0] == 3);

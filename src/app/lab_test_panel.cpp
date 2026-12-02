@@ -709,8 +709,8 @@ void LabTestPanel::setUp(std::size_t entry) {
   cur.alg = e.alg;
   cur.setup = labSetup(c->state, e.alg, c->free, aufsOf(*c),
                        s.randomAuf ? LabAuf::Random : LabAuf::Done, rng_);
-  auto d = displayOrientation(c->state, e.alg, c->free, aufsOf(*c));
-  cur.shownAlg = qs(d ? d->alg : e.alg);
+  auto view = algView(c->state, e.alg, c->free, aufsOf(*c));
+  cur.shownAlg = qs(view ? view->rest : e.alg);
   current_ = std::move(cur);
   flow_.setPhase(Phase::Ready);
   lastAttempt_.reset();

@@ -42,10 +42,9 @@ struct Token {
   std::size_t end = 0;
 };
 
+// The tokens stop at a part that can't be split, such as a commutator.
 struct Tokens {
   std::vector<Token> list;
-  bool complete = true; // false if the text has a part that can't be split,
-                        // such as a commutator, after the listed tokens
 };
 
 // Whether a comment starts at `pos`: "//", which runs to the end of its
@@ -126,7 +125,6 @@ Tokens topLevelTokens(std::string_view text) {
       ++end;
     }
     if (end == pos) {
-      out.complete = false;
       return out;
     }
     out.list.push_back({pos, end});
@@ -225,83 +223,36 @@ std::string withAufs(const std::string &alg, AufFit fit) {
   // it otherwise.
   std::string_view text = std::string_view(alg).substr(0, movesEnd(alg));
   std::string_view comment = std::string_view(alg).substr(text.size());
-  Tokens tokens = topLevelTokens(text);
-  const std::size_t count = tokens.list.size();
-  // U turns written at either end of the alg join the AUF on that side,
-  // so that "(U2) R U R'" needing a U first reads "(U') R U R'".
-  int before = fit.before;
-  int after = fit.after;
-  std::size_t first = 0; // tokens [first, last) are kept
-  std::size_t last = count;
-  auto quarters = [&](std::size_t i) {
-    const Token &t = tokens.list[i];
-    return uTurnQuarters(text.substr(t.begin, t.end - t.begin));
-  };
-  if (fit.before % 4 != 0) {
-    while (first < last) {
-      auto q = quarters(first);
-      if (!q) {
-        break;
-      }
-      before += *q;
-      ++first;
-    }
-  }
-  if (fit.after % 4 != 0 && tokens.complete) {
-    while (last > first) {
-      auto q = quarters(last - 1);
-      if (!q) {
-        break;
-      }
-      after += *q;
-      --last;
-    }
-  }
-  std::size_t begin = first == 0 ? 0 : tokens.list[first - 1].end;
-  std::size_t end = last == count ? text.size() : tokens.list[last].begin;
-  std::string body = trim(text.substr(begin, end - begin));
-  if (body.empty()) {
-    // Nothing but U turns: keep the alg as written.
-    body = trim(text);
-    before = fit.before;
-    after = fit.after;
-  }
   std::string out;
-  if (!aufText(before).empty()) {
-    out += "(" + aufText(before) + ") ";
+  if (!aufText(fit.before).empty()) {
+    out += "(" + aufText(fit.before) + ") ";
   }
-  out += body;
-  if (!aufText(after).empty()) {
-    out += " (" + aufText(after) + ")";
+  out += trim(text);
+  if (!aufText(fit.after).empty()) {
+    out += " (" + aufText(fit.after) + ")";
   }
   return withComment(std::move(out), comment);
 }
 
-std::string withAufBefore(const std::string &alg, int before) {
-  std::string_view text = std::string_view(alg).substr(0, movesEnd(alg));
-  std::string_view comment = std::string_view(alg).substr(text.size());
-  Tokens tokens = topLevelTokens(text);
-  int total = before;
-  std::size_t first = 0;
-  for (; first < tokens.list.size(); ++first) {
-    const Token &t = tokens.list[first];
-    auto q = uTurnQuarters(text.substr(t.begin, t.end - t.begin));
-    if (!q) {
-      break;
-    }
-    total += *q;
-  }
-  std::string body =
-      trim(text.substr(first == 0 ? 0 : tokens.list[first - 1].end));
-  if (body.empty()) {
-    return withAufs(alg, AufFit{before, 0}); // nothing but U turns
-  }
-  std::string auf = aufText(total);
+std::string aufBeforeText(std::string_view alg, int before) {
+  std::string auf = aufText(before);
   if (auf.empty()) {
-    return withComment(std::move(body), comment);
+    return {};
   }
-  return withComment((body.front() == '(' ? auf : "(" + auf + ")") + " " + body,
-                     comment);
+  std::string_view text = alg.substr(0, movesEnd(alg));
+  Tokens tokens = topLevelTokens(text);
+  if (!tokens.list.empty()) {
+    const Token &t = tokens.list.front();
+    std::string_view first = text.substr(t.begin, t.end - t.begin);
+    if (first.front() == '(' && !uTurnQuarters(first)) {
+      return auf + " ";
+    }
+  }
+  return "(" + auf + ") ";
+}
+
+std::string withAufBefore(const std::string &alg, int before) {
+  return aufBeforeText(alg, before) + withAufs(alg, AufFit{});
 }
 
 int Unsolved::corners() const {
@@ -476,38 +427,37 @@ std::optional<CubieCube> recolouredToCentres(const FaceletCube &f) {
   return CubieCube::fromFacelets(out);
 }
 
-// `text` without its first `count` moves, keeping the rest as written, or
-// nullopt if the moves can't be told apart in the text (e.g. inside a
-// commutator).
-std::optional<std::string> withoutLeadingMoves(std::string_view text,
-                                               std::size_t count) {
-  std::size_t pos = 0;
-  for (const Token &t : topLevelTokens(text).list) {
-    if (count == 0) {
-      break;
-    }
-    ParseResult token = parseAlg(text.substr(t.begin, t.end - t.begin));
-    if (!token || token.alg.empty() || token.alg.size() > count) {
+// Where the text after the first `count` moves of `text` starts, when
+// those moves are whole top-level moves of their own as typed, not inside
+// brackets, a commutator or a conjugate. Anything between them and the
+// next move, such as a comment, goes with them.
+std::optional<std::size_t> afterLeadingMoves(std::string_view text,
+                                             std::size_t count) {
+  Tokens tokens = topLevelTokens(text);
+  std::size_t i = 0;
+  for (; i < tokens.list.size() && count > 0; ++i) {
+    const Token &t = tokens.list[i];
+    std::string_view token = text.substr(t.begin, t.end - t.begin);
+    ParseResult moves = parseAlg(token);
+    if (token.front() == '(' || !moves || moves.alg.empty() ||
+        moves.alg.size() > count) {
       return std::nullopt;
     }
-    count -= token.alg.size();
-    pos = t.end;
+    count -= moves.alg.size();
   }
   if (count > 0) {
     return std::nullopt;
   }
-  return trim(text.substr(pos));
+  return i < tokens.list.size() ? tokens.list[i].begin : text.size();
 }
 
 } // namespace
 
-std::optional<DisplayOrientation> displayOrientation(const CubieCube &state,
-                                                     const std::string &mainAlg,
-                                                     const PieceMask &free,
-                                                     Aufs aufs) {
+std::optional<AlgView> algView(const CubieCube &state, const std::string &alg,
+                               const PieceMask &free, Aufs aufs) {
   const bool aufBefore = allowsAufBefore(aufs);
   const bool aufAfter = allowsAufAfter(aufs);
-  ParseResult parsed = parseAlg(mainAlg);
+  ParseResult parsed = parseAlg(alg);
   if (!parsed) {
     return std::nullopt;
   }
@@ -515,6 +465,8 @@ std::optional<DisplayOrientation> displayOrientation(const CubieCube &state,
   if (!fit) {
     return std::nullopt;
   }
+  // Seen with the AUF done, the case needs none before the alg.
+  AlgView view{state * uTurn(fit->before), "", alg};
   // The prefix is the longest run of leading moves that only turns the case
   // about the U-D axis: rotations that end with U back on top (so y turns,
   // but not an x or z that tilts the last layer off the top) and, when the
@@ -533,37 +485,25 @@ std::optional<DisplayOrientation> displayOrientation(const CubieCube &state,
       prefix = i + 1;
     }
   }
-  DisplayOrientation canonical{state, trim(mainAlg)};
-  if (prefix == 0 && fit->before == 0) {
-    return canonical;
-  }
   Alg rest = slice(parsed.alg, prefix, parsed.alg.size());
-  if (rest.empty()) {
-    return canonical; // nothing but a setup: keep the case as it is
+  if (prefix == 0 || rest.empty()) {
+    return view; // no prefix, or nothing but a setup: only the AUF
   }
-  FaceletCube f = state.toFacelets();
-  if (fit->before != 0) {
-    f.apply(Move{MoveType::U, static_cast<std::uint8_t>(fit->before)});
+  auto split = afterLeadingMoves(alg, prefix);
+  // The rest is a slice of the same text, so its moves compare as written.
+  if (!split || parseAlgOrEmpty(std::string_view(alg).substr(*split)) != rest) {
+    return view;
   }
+  FaceletCube f = view.state.toFacelets();
   f.apply(slice(parsed.alg, 0, prefix));
   auto shown = recolouredToCentres(f);
-  if (!shown) {
-    return canonical;
-  }
-  std::string restText;
-  if (auto text = withoutLeadingMoves(mainAlg, prefix);
-      text && parseAlgOrEmpty(*text) == rest) {
-    restText = *text;
-  } else {
-    restText = toString(rest);
-  }
   // By construction the rest solves the case as shown without a U turn
-  // first; fall back to the stored case if it somehow doesn't.
-  auto check = fitAlg(*shown, rest, free, aufAfter ? Aufs::After : Aufs::None);
-  if (!check) {
-    return canonical;
+  // first; keep to the AUF alone if it somehow doesn't.
+  if (!shown ||
+      !fitAlg(*shown, rest, free, aufAfter ? Aufs::After : Aufs::None)) {
+    return view;
   }
-  return DisplayOrientation{*shown, restText};
+  return AlgView{*shown, alg.substr(0, *split), alg.substr(*split)};
 }
 
 AlgCheck checkCaseAlg(const AlgSet &set, const CaseGroup &group,
@@ -584,9 +524,11 @@ AlgCheck checkCaseAlg(const AlgSet &set, const CaseGroup &group,
 }
 
 CaseAnalysis analyzeCase(const AlgSet &set, const CaseGroup &group,
-                         const AlgCase &c) {
+                         const AlgCase &c,
+                         std::optional<std::size_t> selected) {
   CaseAnalysis a;
   const PieceMask &free = set.specFor(group).free;
+  const Aufs aufs = aufsOf(set);
   for (std::size_t i = 0; i < c.algs.size(); ++i) {
     a.checks.push_back(checkCaseAlg(set, group, c, c.algs[i]));
     if (a.checks.back().passes()) {
@@ -594,13 +536,33 @@ CaseAnalysis analyzeCase(const AlgSet &set, const CaseGroup &group,
     }
   }
   a.display = c.state;
-  if (!a.passing.empty()) {
-    a.main = a.passing.front();
-    a.mainAlg = trim(c.algs[*a.main]);
-    if (auto d =
-            displayOrientation(c.state, c.algs[*a.main], free, aufsOf(set))) {
-      a.display = d->state;
-      a.mainAlg = d->alg;
+  if (a.passing.empty()) {
+    return a;
+  }
+  a.main = a.passing.front();
+  a.shownAlg = selected && std::ranges::contains(a.passing, *selected)
+                   ? *selected
+                   : *a.main;
+  const std::size_t shown = *a.shownAlg;
+  // A reduction step is done from the case as stored.
+  std::optional<AlgView> view =
+      a.checks[shown].reducesTo.empty()
+          ? algView(c.state, c.algs[shown], free, aufs)
+          : std::nullopt;
+  a.shown = view.value_or(AlgView{c.state, "", c.algs[shown]});
+  a.display = a.shown->state;
+  if (!view) {
+    return a;
+  }
+  // The checks say what each alg needs from the case as it is shown.
+  for (std::size_t i : a.passing) {
+    AlgCheck &check = a.checks[i];
+    if (!check.reducesTo.empty()) {
+      continue;
+    }
+    const std::string &text = i == shown ? view->rest : c.algs[i];
+    if (auto fit = fitAlg(a.display, parseAlgOrEmpty(text), free, aufs)) {
+      check.fit = fit;
     }
   }
   return a;

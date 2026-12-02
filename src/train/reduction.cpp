@@ -147,24 +147,36 @@ std::vector<ViewAlg> algsFor(const AlgSet &set, const CaseGroup &group,
     alg.reducesTo = analysis.checks[i].reducesTo;
     if (!alg.reducesTo.empty()) {
       // A step is written from the case as it is stored.
-      alg.text = withAufBefore(c.algs[i], view.before);
+      alg.auf = aufBeforeText(c.algs[i], view.before);
+      alg.text = withAufs(c.algs[i], AufFit{});
     } else {
-      // The main alg is kept as it is done from the case as drawn; the
-      // others as they are written.
-      const std::string &text =
-          out.empty() && analysis.main == i ? analysis.mainAlg : c.algs[i];
+      // The alg the case is shown for is done from the case as drawn,
+      // which already did its prefix; the others as they are written.
+      const bool shown = analysis.shownAlg == i && analysis.shown;
+      if (shown) {
+        alg.prefix = analysis.shown->prefix;
+      }
+      const std::string &text = shown ? analysis.shown->rest : c.algs[i];
       auto fit = fitAlg(canonical, parseAlgOrEmpty(text), free, aufsOf(set));
-      // A reduction set's last steps read as its other steps do.
-      alg.text = !fit ? text
-                 : set.reduction && fit->after == 0
-                     ? withAufBefore(text, fit->before)
-                     : withAufs(text, *fit);
+      if (!fit) {
+        alg.text = text;
+      } else if (set.reduction && fit->after == 0) {
+        // A reduction set's last steps read as its other steps do.
+        alg.auf = aufBeforeText(text, fit->before);
+        alg.text = withAufs(text, AufFit{});
+      } else {
+        alg.auf = fit->before == 0 ? "" : "(" + aufText(fit->before) + ") ";
+        alg.text = withAufs(text, AufFit{0, fit->after});
+      }
     }
+    alg.auf = mirrorAlgText(alg.auf, flip);
+    alg.prefix = mirrorAlgText(alg.prefix, flip);
     alg.text = mirrorAlgText(alg.text, flip);
     if (!alg.reducesTo.empty() && view.mirrored) {
       // The case a mirrored step stops at may be one that is seen as it
       // is written: its mirror image, by name.
-      std::optional<CubieCube> next = applyAlg(cube, parseAlgOrEmpty(alg.text));
+      std::optional<CubieCube> next =
+          applyAlg(cube, parseAlgOrEmpty(alg.moves()));
       if (auto seen = next ? seenCase(set, *next, world) : std::nullopt) {
         alg.reducesTo = seen->caseId;
       }
@@ -234,13 +246,13 @@ Chain solveChain(const AlgSet &set, const CubieCube &cube, Mirror world) {
     if (algs.empty()) {
       break;
     }
-    chain.steps.push_back({*view, algs.front().text});
+    chain.steps.push_back({*view, algs.front().moves()});
     if (algs.front().reducesTo.empty()) {
       chain.complete = true;
       break;
     }
     std::optional<CubieCube> next =
-        applyAlg(at, parseAlgOrEmpty(algs.front().text));
+        applyAlg(at, parseAlgOrEmpty(algs.front().moves()));
     if (!next) {
       break;
     }

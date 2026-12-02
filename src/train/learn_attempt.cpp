@@ -53,7 +53,7 @@ void LearnAttempt::setLinkAlgs(std::vector<ViewAlg> algs) {
   }
   std::vector<Alg> parsed;
   for (const ViewAlg &alg : algs) {
-    parsed.push_back(parseAlgOrEmpty(alg.text));
+    parsed.push_back(parseAlgOrEmpty(alg.moves()));
   }
   links_.back().algs = std::move(algs);
   follower_.setAlgs(std::move(parsed));

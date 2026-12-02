@@ -84,7 +84,7 @@ QString viewAlgsHtml(const AlgSet &set, const CaseView &view,
   }
   bool first = true;
   for (const ViewAlg &alg : algs) {
-    QString line = qs(alg.text).toHtmlEscaped();
+    QString line = qs(alg.moves()).toHtmlEscaped();
     line = first ? "<b>" + line + "</b>" : mutedHtml(line);
     html += "<p>" + line + reachedHtml(set, alg.reducesTo) + "</p>";
     first = false;
@@ -194,7 +194,7 @@ QString linksHtml(const AlgSet &set, const std::vector<LearnLink> &links,
       line += mutedHtml(tr("no alg"));
     } else {
       const ViewAlg &alg = link.algs.front();
-      line += "<b>" + qs(alg.text).toHtmlEscaped() + "</b>";
+      line += "<b>" + qs(alg.moves()).toHtmlEscaped() + "</b>";
       if (!alg.reducesTo.empty()) {
         line += " " + mutedHtml("→ " + nameOf(alg.reducesTo));
       }
