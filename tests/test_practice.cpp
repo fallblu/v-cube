@@ -131,6 +131,21 @@ TEST_CASE("timed attempts are cleared a cube at a time", "[practice]") {
   CHECK(d.timed.empty());
 }
 
+TEST_CASE("untimed solves are cleared a cube at a time", "[practice]") {
+  PracticeData d;
+  d.addLearn(untimedKey(CubeKind::Virtual, "eocross"), timedTry(1, 0));
+  d.addLearn(untimedKey(CubeKind::Virtual, "eo"), timedTry(2, 0));
+  d.addLearn(untimedKey(CubeKind::Physical, "eocross"), timedTry(3, 0));
+  clearUntimed(d.learn, CubeKind::Physical);
+  REQUIRE(d.learn.size() == 2);
+  CHECK(d.learn.contains("eocross"));
+  CHECK(d.learn.contains("eo"));
+  d.addLearn(untimedKey(CubeKind::Physical, "eocross"), timedTry(4, 0));
+  clearUntimed(d.learn, CubeKind::Virtual);
+  REQUIRE(d.learn.size() == 1);
+  CHECK(d.learn.contains("physical/eocross"));
+}
+
 TEST_CASE("cards come in by themselves, a few a day", "[practice]") {
   SrsConfig config;
   config.newPerDay = 2;
@@ -382,6 +397,32 @@ TEST_CASE("the practice tabs' keys follow the phase", "[practice]") {
     const PracticeFlow::Step t = PracticeFlow::key(turn(r), s);
     CHECK(t.action == A::Turn);
     CHECK(t.move == r);
+  }
+  SECTION("solving on a physical cube") {
+    PracticeFlow::State s = in(P::Solving);
+    s.tab = PracticeTab::Untimed;
+    s.physical = true;
+    s.hints = true;
+    // Nothing to end before the scramble is shown.
+    PracticeFlow::Step st = PracticeFlow::key(press(K::Space), s);
+    CHECK((st.handled && st.action == A::None));
+    s.scrambleShown = true;
+    CHECK(act(press(K::Space), s) == A::EndAttempt);
+    CHECK(act(press(K::Space, true), s) == A::GiveUp);
+    CHECK(act(press(K::Backspace), s) == A::GiveUpKeyHint);
+    s.shiftSpaceGivesUp = false;
+    CHECK(act(press(K::Backspace), s) == A::GiveUp);
+    CHECK(act(press(K::Space, true), s) == A::None);
+    // The cube on the screen isn't the one solved: nothing turns it.
+    for (const TrainKeyEvent &k :
+         {turn(r), press(K::Tab), press(K::Escape), press(K::Enter)}) {
+      st = PracticeFlow::key(k, s);
+      CHECK((st.handled && st.action == A::None));
+    }
+    // Afterwards it is as on the virtual cube.
+    s.phase = P::Done;
+    CHECK(act(press(K::Space), s) == A::Next);
+    CHECK(act(press(K::Escape), s) == A::Retry);
   }
   SECTION("blind") {
     PracticeFlow::State s = in(P::Solving);

@@ -32,7 +32,8 @@ namespace vcube {
 //            slot (FR or BR) and done mirrored in the other (FL or BL).
 //   Untimed  a random F2L to the end, for the pairs picked and how well
 //            they were solved: a line on each pair as it goes in, then
-//            the pair-by-pair comparison.
+//            the pair-by-pair comparison. On a physical cube, the
+//            scramble, then the cheapest ways through the pairs.
 //   Timed    the whole F2L, kept with or without EO.
 //
 // Solutions are searched for with every move the method allows (see
@@ -100,6 +101,10 @@ protected:
   QString detail() override;
   QString hint() override;
   bool hasHints() const override { return target_.has_value(); }
+  // A physical cube's try has nothing to show but the best ways.
+  bool waitsForAnalysis() const override {
+    return !target_ && cubeKind() == CubeKind::Physical && !wholeReady();
+  }
   Alg demoAlg() override;
   QString demoText() override;
   QString task() const override;
@@ -192,6 +197,9 @@ private:
   QString solutionsHtml(const std::vector<RankedSolution> &solutions) const;
   QString chosenHtml() const;
   QString wholeHtml() const;
+  // The cheapest ways through the pairs from the start, by the pair begun
+  // with (a solve with no pair in, as on a physical cube).
+  QString routesHtml() const;
   // The chosen solution as done from the state on the cube.
   std::optional<Alg> chosenHere(const Alg &chosen) const;
   // Choosing.

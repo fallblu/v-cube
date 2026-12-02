@@ -75,6 +75,14 @@ void clearTimed(PracticeTries &timed, CubeKind cube) {
   });
 }
 
+void clearUntimed(PracticeTries &learn, CubeKind cube) {
+  const std::string prefix = untimedKey(CubeKind::Physical, {});
+  const bool physical = cube == CubeKind::Physical;
+  std::erase_if(learn, [&prefix, physical](const auto &entry) {
+    return entry.first.starts_with(prefix) == physical;
+  });
+}
+
 PracticeSummary summarize(const std::vector<PracticeTry> &tries) {
   return summarize(tries, 0);
 }

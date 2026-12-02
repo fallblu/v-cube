@@ -231,8 +231,8 @@ void PracticePage::showBar() {
     cubeBox_->setCurrentIndex(physical_ ? 1 : 0);
     tabs_->setCurrentIndex(tabIndex(tab_));
   }
-  cubeItem_->setVisible(tab_ == Tab::Timed);
-  viewItem_->setVisible(tab_ == Tab::Learn || !physical_);
+  cubeItem_->setVisible(tab_ == Tab::Timed || tab_ == Tab::Untimed);
+  viewItem_->setVisible(cubeKind() == CubeKind::Virtual);
   showOptions();
   showCubeKind();
 }
@@ -447,6 +447,9 @@ void PracticePage::nextLearn(LearnAhead ahead) {
     begin(*s);
     phase_ = Phase::Solving;
     cubeChanged();
+    if (cubeKind() == CubeKind::Physical) {
+      requestScramble();
+    }
     showAll();
     return;
   }
@@ -607,10 +610,14 @@ void PracticePage::nextTimed() {
   display_->showTime(0);
   cubeChanged();
   if (physical_) {
-    // setFuture() drops the result of a request still on its way.
-    scrambles_.setFuture(generateScramble(item_.scrambleState, item_.hold));
+    requestScramble();
   }
   showAll();
+}
+
+void PracticePage::requestScramble() {
+  // setFuture() drops the result of a request still on its way.
+  scrambles_.setFuture(generateScramble(item_.scrambleState, item_.hold));
 }
 
 void PracticePage::sameAgain() {
@@ -662,9 +669,12 @@ void PracticePage::showHidden(bool hidden) {
 void PracticePage::showCubeKind() {
   // A physical attempt shows its scramble; the cube comes back with the
   // result, to play the best solution on.
-  const bool scramble = tab_ == Tab::Timed && physical_;
-  const bool revealed = flow_.phase() == DrillFlow::Phase::Revealed;
-  scrambleLabel_->setVisible(scramble && item_.id != 0);
+  const bool scramble = cubeKind() == CubeKind::Physical;
+  const bool revealed = tab_ == Tab::Timed
+                            ? flow_.phase() == DrillFlow::Phase::Revealed
+                            : phase_ == Phase::Done || phase_ == Phase::Idle;
+  scrambleLabel_->setVisible(scramble && item_.id != 0 &&
+                             (tab_ == Tab::Timed || phase_ != Phase::Idle));
   cubeStack_->setVisible(!scramble || revealed);
   display_->setVisible(
       (tab_ == Tab::Timed && flow_.phase() != DrillFlow::Phase::NoCase) ||
@@ -672,7 +682,7 @@ void PracticePage::showCubeKind() {
 }
 
 void PracticePage::scrambleReady() {
-  if (tab_ != Tab::Timed || !physical_ || item_.id == 0) {
+  if (cubeKind() != CubeKind::Physical || item_.id == 0) {
     return;
   }
   item_.scramble = scrambles_.result().text;
@@ -711,7 +721,9 @@ PracticeFlow::State PracticePage::flowState() {
           .graded = item_.graded && item_.grade.has_value(),
           .chooser = choicePanel() && !item_.card.empty(),
           .recorded = item_.recorded && item_.card.empty(),
-          .shiftSpaceGivesUp = settings_.drill.shiftSpaceGivesUp};
+          .shiftSpaceGivesUp = settings_.drill.shiftSpaceGivesUp,
+          .physical = tab_ == Tab::Untimed && cubeKind() == CubeKind::Physical,
+          .scrambleShown = !item_.scramble.isEmpty()};
 }
 
 bool PracticePage::perform(const PracticeFlow::Step &step, QKeyEvent *e) {
@@ -753,6 +765,9 @@ bool PracticePage::perform(const PracticeFlow::Step &step, QKeyEvent *e) {
   case A::Reveal:
     showHidden(false);
     finishLearn(step.gaveUp ? Try::GaveUp : Try::Finished);
+    break;
+  case A::EndAttempt:
+    finishLearn(Try::Finished);
     break;
   case A::GiveUp:
     showHidden(false);
@@ -862,6 +877,9 @@ void PracticePage::finishLearn(Try how) {
   }
   item_.gaveUp = gaveUp;
   phase_ = Phase::Done;
+  // A physical cube's try has nothing on the screen to judge: the best
+  // solutions are what it is compared with, so they are shown at once.
+  detailOpen_ = cubeKind() == CubeKind::Physical;
   if (waitsForAnalysis()) {
     waiting_ = true;
     showAll();

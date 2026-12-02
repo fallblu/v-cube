@@ -40,6 +40,15 @@ PracticeKeys untimedKeys(const PracticeFlow::State &s,
             {"Esc", tr("start again")}};
     break;
   case PracticePhase::Solving:
+    if (s.physical) {
+      // The scramble is done and the step solved on the cube in hand.
+      if (s.scrambleShown) {
+        message = tr("Scramble your cube and solve the step on it.");
+        keys << KeyHint{"Space", tr("done: show the best solutions")};
+      }
+      keys << KeyHint{giveUpKey, tr("give up")};
+      break;
+    }
     if (s.hidden) {
       message = tr("The cube is hidden: do what you planned.");
       keys = {{"Space", tr("show the cube")},

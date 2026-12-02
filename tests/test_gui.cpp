@@ -472,6 +472,8 @@ private slots:
   void todayCountsBothF2LStores();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
+  void eoCrossPhysicalUntimed();
+  void f2lPhysicalUntimed();
   void practiceResultsAreWorded();
   void doneMovesAreShownAsTurned();
   void practiceKeysFollowThePhase();
@@ -1958,6 +1960,161 @@ void GuiTest::practiceModesComeBackAsLeft() {
   eo->selectTab(Tab::Untimed);
 }
 
+namespace {
+
+// The figure in a column of the practice list's row for `key`; empty when
+// there is no such row.
+QString listCell(QWidget *page, const std::string &key, int column) {
+  auto *tree = page->findChild<QTreeWidget *>("practiceList");
+  if (!tree) {
+    return {};
+  }
+  for (QTreeWidgetItemIterator it(tree); *it; ++it) {
+    if ((*it)->data(0, Qt::UserRole).toString() == qs(key)) {
+      return (*it)->text(column);
+    }
+  }
+  return {};
+}
+
+std::size_t triesUnder(const PracticeTries &all, const std::string &key) {
+  auto it = all.find(key);
+  return it == all.end() ? std::size_t{0} : it->second.size();
+}
+
+// The Virtual/Physical picker of a practice page.
+QComboBox *cubePicker(QWidget *page) {
+  for (QComboBox *box : page->findChildren<QComboBox *>()) {
+    if (box->count() == 2 && box->itemText(1) == "Physical") {
+      return box;
+    }
+  }
+  return nullptr;
+}
+
+} // namespace
+
+// Untimed on a physical cube: a scramble, Space when the step is done,
+// then the optimal solutions to compare with, kept apart from the virtual
+// cube's solves.
+void GuiTest::eoCrossPhysicalUntimed() {
+  OPEN_PAGE(eo, EoCrossPage, EoCross);
+  const SolveStep step = SolveStep::EOCross;
+  eo->setStep(step);
+  eo->selectTab(Tab::Untimed);
+  QComboBox *picker = cubePicker(eo);
+  QVERIFY(picker);
+  QVERIFY(picker->isVisibleTo(eo));
+  const std::string virtualKey = "eocross";
+  const std::string physicalKey = untimedKey(CubeKind::Physical, "eocross");
+  const std::size_t virtualBefore = triesUnder(eo->data().learn, virtualKey);
+  const std::size_t physicalBefore = triesUnder(eo->data().learn, physicalKey);
+
+  eo->setPhysical(true);
+  QCOMPARE(eo->cubeKind(), CubeKind::Physical);
+  QCOMPARE(eo->phase(), Phase::Solving);
+  QVERIFY(eo->cubeHidden());
+  QTRY_VERIFY_WITH_TIMEOUT(!eo->scrambleText().isEmpty(), 30000);
+  {
+    // The scramble gives the state, held as it is shown.
+    FaceletCube scrambled;
+    scrambled.apply(parseAlgOrEmpty(eo->scrambleText().toStdString()));
+    QVERIFY(!scrambled.isSolved());
+  }
+  // The turning keys don't turn a cube that isn't there.
+  typeMoves({Move{MoveType::R, 1}});
+  QVERIFY(eo->cube() == eo->startCube());
+  QCOMPARE(eo->phase(), Phase::Solving);
+
+  KEY_TO(eo, Done, Qt::Key_Space);
+  QTRY_VERIFY_WITH_TIMEOUT(eo->analysisReady(), 30000); // the verdict waits
+  QTRY_VERIFY(eo->verdictHtml().contains("optimum"));
+  QVERIFY(!eo->cubeHidden());
+  // The optimal solutions are up, to compare with.
+  QVERIFY(!eo->shownSolutions().empty());
+  VERIFY_CONTAINS(eo->detailHtml(), "play:");
+  QCOMPARE(triesUnder(eo->data().learn, physicalKey), physicalBefore + 1);
+  QCOMPARE(eo->data().learn.at(physicalKey).back().moves, 0);
+  QVERIFY(!eo->data().learn.at(physicalKey).back().dnf);
+  QCOMPARE(triesUnder(eo->data().learn, virtualKey), virtualBefore);
+  QCOMPARE(listCell(eo, virtualKey, 1), QString::number(physicalBefore + 1));
+  // Enter plays the best from the start.
+  QTest::keyClick(window_.get(), Qt::Key_Return);
+  QVERIFY(doneHold(eo->cube(), step, eo->allowedHolds()).has_value());
+
+  // The virtual cube's figures are its own.
+  eo->setPhysical(false);
+  QCOMPARE(eo->cubeKind(), CubeKind::Virtual);
+  QVERIFY(!eo->cubeHidden());
+  QCOMPARE(listCell(eo, virtualKey, 1),
+           virtualBefore ? QString::number(virtualBefore) : QString("-"));
+  finishBackgroundWrites();
+  PracticeStore saved(QDir(dataDir_).filePath("eocross.json"));
+  QVERIFY(saved.load());
+  QVERIFY(saved.data == eo->data());
+}
+
+void GuiTest::f2lPhysicalUntimed() {
+  OPEN_PAGE(f2l, F2LPage, F2L);
+  QVERIFY(f2l->config().eo);
+  f2l->selectTab(Tab::Untimed);
+  QComboBox *picker = cubePicker(f2l);
+  QVERIFY(picker);
+  QVERIFY(picker->isVisibleTo(f2l));
+  const std::string virtualKey = untimedKey(CubeKind::Virtual, "whole");
+  const std::string physicalKey = untimedKey(CubeKind::Physical, "whole");
+  auto onDisk = [this](const char *file) {
+    finishBackgroundWrites();
+    PracticeStore store(QDir(dataDir_).filePath(file));
+    store.load();
+    return store.data;
+  };
+  // A physical try: the scramble, Space, then the best way through the
+  // pairs.
+  auto physicalTry = [&] {
+    QCOMPARE(f2l->phase(), Phase::Solving);
+    QVERIFY(f2l->cubeHidden());
+    QTRY_VERIFY_WITH_TIMEOUT(!f2l->scrambleText().isEmpty(), 30000);
+    typeMoves({Move{MoveType::R, 1}});
+    QVERIFY(f2l->cube() == f2l->startCube());
+    KEY_TO(f2l, Done, Qt::Key_Space);
+    QTRY_VERIFY_WITH_TIMEOUT(f2l->analysisReady(), 60000);
+    QTRY_VERIFY(f2l->verdictHtml().contains("→"));
+    QVERIFY(!f2l->cubeHidden());
+    VERIFY_CONTAINS(f2l->detailHtml(), "play:");
+  };
+  const std::size_t virtualBefore = triesUnder(f2l->data().learn, virtualKey);
+  const std::size_t physicalBefore = triesUnder(f2l->data().learn, physicalKey);
+  const std::size_t noEoBefore =
+      triesUnder(onDisk("f2l-noeo.json").learn, physicalKey);
+
+  f2l->setPhysical(true);
+  physicalTry();
+  QCOMPARE(triesUnder(f2l->data().learn, physicalKey), physicalBefore + 1);
+  QCOMPARE(f2l->data().learn.at(physicalKey).back().moves, 0);
+  QCOMPARE(triesUnder(f2l->data().learn, virtualKey), virtualBefore);
+  QCOMPARE(listCell(f2l, "whole", 1), QString::number(physicalBefore + 1));
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
+
+  // Without EO the try goes to that store.
+  F2LConfig cfop = f2l->config();
+  cfop.eo = false;
+  f2l->setConfig(cfop);
+  physicalTry();
+  QCOMPARE(triesUnder(onDisk("f2l-noeo.json").learn, physicalKey),
+           noEoBefore + 1);
+  QCOMPARE(triesUnder(onDisk("f2l.json").learn, physicalKey),
+           physicalBefore + 1);
+  cfop.eo = true;
+  f2l->setConfig(cfop);
+
+  f2l->setPhysical(false);
+  QCOMPARE(f2l->phase(), Phase::Solving);
+  QVERIFY(!f2l->cubeHidden());
+  QCOMPARE(listCell(f2l, "whole", 1),
+           virtualBefore ? QString::number(virtualBefore) : QString("-"));
+}
+
 // A scramble still being made when the alg sets change is of the cases
 // as they were: the feed drops it.
 void GuiTest::scrambleFeedDropsAScrambleOfTheOldCases() {
@@ -2650,6 +2807,14 @@ void GuiTest::practiceKeysFollowThePhase() {
       untimed(P::Solving, [](auto &s) { s.hidden = s.hints = true; });
   QCOMPARE(names(hidden), QString("Space Shift+Space Esc"));
   QVERIFY(!hidden.message.isEmpty());
+  // A physical cube's try: Space once its scramble is shown.
+  QCOMPARE(names(untimed(P::Solving, [](auto &s) { s.physical = true; })),
+           QString("Shift+Space"));
+  const PracticeKeys physical = untimed(P::Solving, [](auto &s) {
+    s.physical = s.scrambleShown = s.hints = true;
+  });
+  QCOMPARE(names(physical), QString("Space Shift+Space"));
+  QVERIFY(!physical.message.isEmpty());
   // Nothing goes on while the verdict is worked out.
   const PracticeKeys waiting =
       untimed(P::Done, [](auto &s) { s.waiting = s.best = true; });
@@ -2690,7 +2855,7 @@ void GuiTest::practiceKeysFollowThePhase() {
     }
     return k;
   };
-  for (int bits = 0; bits < (1 << 10); ++bits) {
+  for (int bits = 0; bits < (1 << 12); ++bits) {
     for (P phase :
          {P::Idle, P::Ready, P::Choose, P::Demo, P::Solving, P::Done}) {
       PracticeFlow::State s;
@@ -2705,6 +2870,8 @@ void GuiTest::practiceKeysFollowThePhase() {
       s.choosingAgain = bits & 128;
       s.shiftSpaceGivesUp = bits & 256;
       s.best = bits & 512;
+      s.physical = bits & 1024;
+      s.scrambleShown = bits & 2048;
       for (const KeyHint &h : untimedKeys(s).keys) {
         const std::optional<TrainKeyEvent> k = keyOf(h.key);
         QVERIFY2(k, qPrintable(h.key));

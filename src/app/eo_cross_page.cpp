@@ -143,7 +143,10 @@ std::optional<PracticePage::Setup> EoCrossPage::setUp(const std::string &) {
   s.cube = scrambled_.toFacelets();
   s.cube.apply(holdRotation(shown_));
   s.state = scrambled_;
-  s.group = std::string(stepId(solving_));
+  // Timed's key adds the cube itself.
+  s.group = tab() == Tab::Timed
+                ? std::string(stepId(solving_))
+                : untimedKey(cubeKind(), std::string(stepId(solving_)));
   requestAnalysis();
   return s;
 }

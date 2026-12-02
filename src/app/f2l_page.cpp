@@ -680,7 +680,11 @@ PracticePage::Outcome F2LPage::judge() {
                  tr("cost %1").arg(costText(plan->total - plan->hidden)));
   }
   if (!solved) {
-    return o; // a physical cube: only the time, and the best way
+    // A physical cube: only the time, and the best way.
+    if (item().gaveUp) {
+      o.verdict = coloured(kFailColour, tr("Gave up"));
+    }
+    return o;
   }
   o.result.moves = htmCount(simplify(item().moves));
   if (item().gaveUp) {
@@ -791,6 +795,9 @@ QString F2LPage::wholeHtml() const {
   if (!wholeReady()) {
     return "<p>" + tr("Working out the best solutions…") + "</p>";
   }
+  if (segments_.empty()) {
+    return routesHtml();
+  }
   QString html;
   if (!segments_.empty()) {
     html += "<table align='center' cellspacing='0' cellpadding='3'><tr "
@@ -848,6 +855,42 @@ QString F2LPage::wholeHtml() const {
                         "over it."));
   }
   return html;
+}
+
+QString F2LPage::routesHtml() const {
+  auto start = ranks_.find(0);
+  if (start == ranks_.end() || start->second.empty()) {
+    return {};
+  }
+  const QString muted = mutedColour();
+  QString html =
+      "<p>" +
+      tr("The cheapest ways through the pairs from the start, by the pair "
+         "begun with (cost by your Alg Lab score profile):") +
+      "</p><table align='center' cellspacing='0' cellpadding='3'><tr "
+      "style='color:" +
+      muted + "'><th align='left'>" + tr("First pair") +
+      "</th><th align='left'>" + tr("Its best solution") +
+      "</th><th align='left'>" + tr("Then") + "</th><th>" + tr("In all") +
+      "</th></tr>";
+  for (const PairRank &r : start->second) {
+    const RankedSolution *best = r.pair.best();
+    if (!best) {
+      continue;
+    }
+    QStringList then;
+    for (std::size_t i = 1; i < r.order.size(); ++i) {
+      then << slotText(r.order[i]);
+    }
+    html += QString("<tr><td><b>%1</b></td><td>%2 <span style='color:%3'>(%4)"
+                    "</span></td><td>%5</td><td align='right'>%6 <span "
+                    "style='color:%3'>(%7)</span></td></tr>")
+                .arg(slotText(r.pair.slot),
+                     playLink(best->alg, qs(best->text).toHtmlEscaped()), muted,
+                     movesText(best->htm), then.join(" → "), movesText(r.moves),
+                     tr("cost %1").arg(costText(r.total - r.hidden)));
+  }
+  return html + "</table>";
 }
 
 QString F2LPage::detail() {

@@ -99,6 +99,8 @@ PracticeTry *newestTry(PracticeTries &tries, const std::string &key);
 void dropNewestTry(PracticeTries &tries, const std::string &key);
 // Drops every timed attempt made on a cube.
 void clearTimed(PracticeTries &timed, CubeKind cube);
+// Drops every Untimed solve made on a cube (keyed by untimedKey()).
+void clearUntimed(PracticeTries &learn, CubeKind cube);
 
 // How a group's tries went.
 struct PracticeSummary {

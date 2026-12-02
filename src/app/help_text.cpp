@@ -50,6 +50,9 @@ struct Section {
   {                                                                            \
     T("solving"), T("Esc"), T("start again")                                   \
   }
+#define PRACTICE_UNTIMED_PHYSICAL                                              \
+  {T("Untimed, physical, solving"), T("Space"),                                \
+   T("the step is done: show the best solutions to compare with yours")}
 #define PRACTICE_LEARN_AFTER                                                   \
   {T("Learn or Untimed, afterwards"), T("Space"), T("next")},                  \
       {T("Learn or Untimed, afterwards"), T("Enter"),                          \
@@ -384,7 +387,8 @@ const std::vector<Section> &sections() {
        AppMode::EoCross,
        {T("EO Cross and F2L share their keys. EO Cross has the "
           "Inspection, Untimed and Timed tabs; F2L has Learn, Untimed "
-          "and Timed. Timed is timed as Drill is.")},
+          "and Timed. Timed is timed as Drill is. Untimed and Timed can be "
+          "on a physical cube: a scramble is shown to do on it.")},
        {T("When"), T("Key"), T("Action")},
        {{T("Inspection, before a sitting's first state"), T("Space"),
          T("show a state and start the inspection clock")},
@@ -396,6 +400,7 @@ const std::vector<Section> &sections() {
         {T("Inspection, planning or blind"), T("Esc"),
          T("the same state again, the clock too; not recorded")},
         PRACTICE_LEARN_SOLVING,
+        PRACTICE_UNTIMED_PHYSICAL,
         PRACTICE_LEARN_AFTER,
         PRACTICE_TIMED},
        {T("The list beside the cube, on the Inspection tab: your plans by "
@@ -416,6 +421,7 @@ const std::vector<Section> &sections() {
          T("leave them as they were")},
         PRACTICE_LEARN_NEW,
         PRACTICE_LEARN_SOLVING,
+        PRACTICE_UNTIMED_PHYSICAL,
         {T("Learn, solving"), T("Tab"),
          T("a hint: a move more of your solution each time (the card is "
            "then graded Again)")},

@@ -36,6 +36,28 @@ Step chooseKey(const TrainKeyEvent &k, const PracticeFlow::State &s) {
   return {};
 }
 
+// Solving on a physical cube: Space ends the try once the scramble is up,
+// the give-up key gives up, and the cube on the screen doesn't turn.
+Step physicalKey(const TrainKeyEvent &k, const PracticeFlow::State &s) {
+  switch (k.key) {
+  case Key::Space:
+    if (k.shift) {
+      return used(s.shiftSpaceGivesUp ? Action::GiveUp : Action::None);
+    }
+    return used(s.scrambleShown ? Action::EndAttempt : Action::None);
+  case Key::Backspace:
+    return used(s.shiftSpaceGivesUp ? Action::GiveUpKeyHint : Action::GiveUp);
+  case Key::Tab:
+  case Key::Enter:
+  case Key::Escape:
+  case Key::Delete:
+    return used();
+  default:
+    break;
+  }
+  return k.move ? used() : Step{};
+}
+
 } // namespace
 
 Step PracticeFlow::key(const TrainKeyEvent &k, const State &s) {
@@ -57,6 +79,9 @@ Step PracticeFlow::key(const TrainKeyEvent &k, const State &s) {
   }
   const bool done = s.phase == Phase::Done;
   const bool solving = s.phase == Phase::Solving;
+  if (solving && s.physical) {
+    return physicalKey(k, s);
+  }
   switch (k.key) {
   case Key::Space:
     if (done) {

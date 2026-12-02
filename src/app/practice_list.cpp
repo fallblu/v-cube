@@ -164,8 +164,10 @@ void PracticeList::fillRow(QTreeWidgetItem *row, std::int64_t now,
     return;
   }
   const PracticeTries &all = tries();
-  auto it = all.find(view_.tab == PracticeTab::Timed ? timedKey(view_.cube, key)
-                                                     : key);
+  auto it =
+      all.find(view_.tab == PracticeTab::Timed     ? timedKey(view_.cube, key)
+               : view_.tab == PracticeTab::Untimed ? untimedKey(view_.cube, key)
+                                                   : key);
   const PracticeSummary s =
       it == all.end() ? PracticeSummary{} : summarize(it->second);
   row->setText(1, s.tries ? QString::number(s.tries) : kNoValue);
@@ -279,6 +281,8 @@ void PracticeList::clear() {
     return;
   }
   const PracticeTab tab = view_.tab;
+  const QString cube =
+      view_.cube == CubeKind::Physical ? tr("physical") : tr("virtual");
   const QString what =
       tab == PracticeTab::Learn
           ? tr("Forget every %1 card? The cases start as new again (the "
@@ -287,11 +291,10 @@ void PracticeList::clear() {
       : tab == PracticeTab::Inspection
           ? tr("Delete every Inspection try of %1?").arg(view_.step)
       : tab == PracticeTab::Untimed
-          ? tr("Delete every Untimed solve of %1?").arg(view_.step)
+          ? tr("Delete every Untimed %1 solve on the %2 cube?")
+                .arg(view_.step, cube)
           : tr("Delete every timed %1 attempt on the %2 cube?")
-                .arg(view_.step, view_.cube == CubeKind::Physical
-                                     ? tr("physical")
-                                     : tr("virtual"));
+                .arg(view_.step, cube);
   if (QMessageBox::question(this, "v-cube", what) != QMessageBox::Yes) {
     return;
   }
@@ -299,8 +302,10 @@ void PracticeList::clear() {
     data_->cards.clear();
   } else if (tab == PracticeTab::Timed) {
     clearTimed(data_->timed, view_.cube);
+  } else if (tab == PracticeTab::Untimed) {
+    clearUntimed(data_->learn, view_.cube);
   } else {
-    tabTries(*data_, tab).clear(); // Inspection's or Untimed's
+    data_->inspection.clear();
   }
   refresh();
   emit cleared();

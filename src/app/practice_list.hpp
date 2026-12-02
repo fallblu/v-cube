@@ -40,7 +40,7 @@ public:
   // What the list is of.
   struct View {
     PracticeTab tab = PracticeTab::Learn;
-    CubeKind cube = CubeKind::Virtual; // Timed's
+    CubeKind cube = CubeKind::Virtual; // Timed's and Untimed's
     bool cards = false;                // the rows are cards, not groups
     QString step;                      // "F2L", as in "Whole F2L"
     QString help;                      // said under the list
@@ -62,7 +62,8 @@ public:
   void refresh();
   // The line above the list: what the cards of `pool` have waiting (Learn;
   // none for an empty pool), or how this sitting's tries under `group`
-  // went (a timedKey() in Timed; none for an empty one).
+  // went (a timedKey() in Timed, an untimedKey() in Untimed; none for an
+  // empty one).
   void showSummary(const std::vector<std::string> &pool,
                    const std::string &group);
 

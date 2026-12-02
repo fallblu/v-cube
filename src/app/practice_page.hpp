@@ -49,8 +49,10 @@ namespace vcube {
 //               (rotations only), the cube hides at the first face turn,
 //               and Space shows how it went. The first state of a sitting
 //               waits for Space, as nothing timed starts by itself.
-//   Untimed     the whole step on the virtual cube, for efficiency: a line
-//               on each unit as it is done, then the verdict.
+//   Untimed     the whole step, for efficiency: on the virtual cube a line
+//               on each unit as it is done, then the verdict; on a
+//               physical cube a scramble is shown, Space says the step is
+//               done, and the best solutions are shown to compare with.
 //   Timed       the whole step against the clock, exactly as Drill times a
 //               case: on the virtual cube a tap of Space arms the timer,
 //               the first face turn starts it and it stops when the step
@@ -97,9 +99,12 @@ public:
   DrillFlow::Phase timedPhase() const { return flow_.phase(); }
   // The mode's tabs, in order.
   virtual std::vector<Tab> tabs() const = 0;
-  // Timed's cube.
+  // The cube of the tab: Timed and Untimed may be on a physical cube,
+  // Learn and Inspection are on the virtual one.
   CubeKind cubeKind() const {
-    return physical_ ? CubeKind::Physical : CubeKind::Virtual;
+    return physical_ && (tab_ == Tab::Timed || tab_ == Tab::Untimed)
+               ? CubeKind::Physical
+               : CubeKind::Virtual;
   }
   void setPhysical(bool on);
   const FaceletCube &cube() const { return cube_; }
@@ -381,6 +386,8 @@ private:
   void showCubeKind();
   void applyTurn(Move m);
   void showHidden(bool hidden);
+  // A physical cube's scramble for the item, worked out in the background.
+  void requestScramble();
   void scrambleReady();
 
   // --- the tabs that aren't timed

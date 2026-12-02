@@ -199,7 +199,7 @@ In the solve review (Alt+R, or double-click a solve):
 
 ## EO Cross
 
-EO Cross and F2L share their keys. EO Cross has the Inspection, Untimed and Timed tabs; F2L has Learn, Untimed and Timed. Timed is timed as Drill is.
+EO Cross and F2L share their keys. EO Cross has the Inspection, Untimed and Timed tabs; F2L has Learn, Untimed and Timed. Timed is timed as Drill is. Untimed and Timed can be on a physical cube: a scramble is shown to do on it.
 
 | When | Key | Action |
 | --- | --- | --- |
@@ -210,6 +210,7 @@ EO Cross and F2L share their keys. EO Cross has the Inspection, Untimed and Time
 | solving | turning keys | any turn; the solve ends by itself when it is done |
 | solving | Shift+Space | give up (Backspace instead, if Settings > Drill says so) |
 | solving | Esc | start again |
+| Untimed, physical, solving | Space | the step is done: show the best solutions to compare with yours |
 | Learn or Untimed, afterwards | Space | next |
 | Learn or Untimed, afterwards | Enter | play the best solution from the start |
 | Learn or Untimed, afterwards | Tab | show or hide the details (click a solution there to play it) |
@@ -245,6 +246,7 @@ The list beside the cube, on the Inspection tab: your plans by step, with how ma
 | solving | turning keys | any turn; the solve ends by itself when it is done |
 | solving | Shift+Space | give up (Backspace instead, if Settings > Drill says so) |
 | solving | Esc | start again |
+| Untimed, physical, solving | Space | the step is done: show the best solutions to compare with yours |
 | Learn, solving | Tab | a hint: a move more of your solution each time (the card is then graded Again) |
 | Learn or Untimed, afterwards | Space | next |
 | Learn or Untimed, afterwards | Enter | play the best solution from the start |
