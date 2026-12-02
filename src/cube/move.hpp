@@ -28,7 +28,7 @@ inline constexpr int kMoveTypeCount = 18;
 // keeps how it was written when that isn't the plain spelling: R2' turns the
 // cube as R2 does but counterclockwise, and R3 as R' does but as three
 // clockwise quarter turns. `==` compares the spelling too; sameTurn compares
-// the effect only.
+// the effect only. Invariant: `written` is 0 or congruent to `amount` mod 4.
 struct Move {
   MoveType type = MoveType::U;
   std::uint8_t amount = 1;  // 1, 2 or 3
@@ -64,6 +64,11 @@ int quarterTurns(Move m);
 // The same type and amount, the spelling ignored (R2 and R2', R3 and R').
 bool sameTurn(Move a, Move b);
 bool sameTurns(const Alg &a, const Alg &b);
+
+// The same turns written plainly, with the fewest quarter turns (R2' as R2,
+// R3 as R'): for generated algs and keys compared by effect.
+Move plainSpelling(Move m);
+Alg plainSpelling(const Alg &alg);
 
 // "U", "Rw" is written "r", "M", "x" ...
 std::string_view moveTypeName(MoveType t);

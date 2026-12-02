@@ -465,7 +465,8 @@ Alg sideToSlot(const Alg &alg, PairSide side, Slot slot) {
 }
 
 Alg comparableSolution(const Alg &moves) {
-  Alg a = simplify(fixedFrame(moves));
+  // Compared by effect: R2' and R2 are the same turn.
+  Alg a = plainSpelling(simplify(fixedFrame(moves)));
   auto isU = [](Move m) { return m.type == MoveType::U; };
   auto isUD = [&isU](Move m) { return isU(m) || m.type == MoveType::D; };
   // The U turns among the U and D turns it starts and ends with (which

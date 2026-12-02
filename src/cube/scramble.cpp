@@ -143,7 +143,8 @@ bool withinMask(const CubieCube &s, const PieceMask &mask) {
 }
 
 Alg scrambleToState(const CubieCube &state) {
-  return invert(TwoPhaseSolver::solve(state));
+  // Written as the solver writes its moves, not with R2' for its R2.
+  return plainSpelling(invert(TwoPhaseSolver::solve(state)));
 }
 
 const std::vector<ScrambleType> &scrambleTypes() {

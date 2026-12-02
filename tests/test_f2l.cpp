@@ -168,6 +168,18 @@ TEST_CASE("cards are set up for their side's slots", "[f2l]") {
   }
 }
 
+TEST_CASE("a plainly typed half turn matches in the mirrored slot", "[f2l]") {
+  const PairSide side = PairSide::Front;
+  const Slot mirrored = sideSlot(side) == Slot::FR ? Slot::FL : Slot::FR;
+  const std::vector<Alg> chosen{parseAlgOrEmpty("R U2 R'")};
+  // Mirrored, L' U2 L is R U2' R': the same turns as the chosen alg.
+  CHECK(matchChosen(parseAlgOrEmpty("L' U2 L"), side, mirrored, chosen) == 0u);
+  CHECK(matchChosen(parseAlgOrEmpty("R U2' R'"), side, sideSlot(side),
+                    chosen) == 0u);
+  CHECK(comparableSolution(parseAlgOrEmpty("M2 U")) ==
+        comparableSolution(parseAlgOrEmpty("R2 L2 x2 U")));
+}
+
 TEST_CASE("a chosen solution is known done in either slot", "[f2l]") {
   Rng rng(9);
   F2LConfig config;

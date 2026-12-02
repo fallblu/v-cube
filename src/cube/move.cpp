@@ -328,6 +328,17 @@ bool sameTurns(const Alg &a, const Alg &b) {
   return std::ranges::equal(a, b, sameTurn);
 }
 
+Move plainSpelling(Move m) { return {m.type, m.amount}; }
+
+Alg plainSpelling(const Alg &alg) {
+  Alg out;
+  out.reserve(alg.size());
+  for (Move m : alg) {
+    out.push_back(plainSpelling(m));
+  }
+  return out;
+}
+
 std::string_view moveTypeName(MoveType t) {
   return kNames[static_cast<std::size_t>(t)];
 }

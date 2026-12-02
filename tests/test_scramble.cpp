@@ -15,6 +15,8 @@ TEST_CASE("scrambles reach their target state") {
       CubieCube c;
       c.apply(scr);
       CHECK(c == s);
+      // Written plainly, as the solver wrote them, never R2'.
+      CHECK(toString(scr).find("2'") == std::string::npos);
     }
   }
 }

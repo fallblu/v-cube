@@ -113,7 +113,7 @@ bool ergoMatches(std::string_view pattern, Move m) {
     return moveTypeName(m.type) == pattern.substr(0, pattern.size() - 1);
   }
   // The profile's moves are written plainly (R, R', R2): R3 matches R'.
-  return pattern == toString(Move{m.type, m.amount});
+  return pattern == toString(plainSpelling(m));
 }
 
 ErgoScore ergoScore(const Alg &alg, const ErgoProfile &profile) {
@@ -128,7 +128,7 @@ ErgoScore ergoScore(const Alg &alg, const ErgoProfile &profile) {
   int lastAxis = -1;
   const Move *prev = nullptr;
   for (const Move &m : alg) {
-    auto it = profile.moves.find(toString(Move{m.type, m.amount}));
+    auto it = profile.moves.find(toString(plainSpelling(m)));
     s.moves += it == profile.moves.end() ? profile.otherMove : it->second;
     if (!isRotation(m.type)) {
       int axis = moveAxis(m.type);

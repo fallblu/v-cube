@@ -23,7 +23,7 @@ constexpr std::array<int, 6> kLimits = {0, 8, 10, 15, 20, 30};
 
 // The rotations that turn a cube held as `from` to `to`.
 Alg rotationBetween(Hold from, Hold to) {
-  Alg r = invert(holdRotation(from));
+  Alg r = plainSpelling(invert(holdRotation(from)));
   Alg on = holdRotation(to);
   r.insert(r.end(), on.begin(), on.end());
   return simplify(r);
