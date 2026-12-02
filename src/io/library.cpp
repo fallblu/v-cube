@@ -256,6 +256,11 @@ void AlgLibrary::load() {
     // the set is used without the slashes, which the file keeps until the
     // set is next saved. Its progress file is named the same either way.
     std::replace(set->id.begin(), set->id.end(), '/', '-');
+    // A set that was a built-in once (2-look OLL, 2-look PLL) is the user's
+    // now: never reinstalled, and deletable.
+    if (set->builtin && !builtinIds().contains(qs(set->id))) {
+      set->builtin = false;
+    }
     // Ids that differ only in case or punctuation ("ZZ F2L", "zz-f2l") would
     // share one progress file, each saving over the other's: one set too.
     QString sanitized = sanitizeId(set->id);
@@ -300,7 +305,7 @@ void AlgLibrary::load() {
 
 void AlgLibrary::sortSets() {
   // Built-ins first in a fixed order, then the user's sets by name.
-  QStringList order = {"pll", "oll", "2look-oll", "2look-pll"};
+  QStringList order = {"ocll", "oll", "pll"};
   std::stable_sort(sets_.begin(), sets_.end(),
                    [&order](const AlgSet &a, const AlgSet &b) {
                      auto rank = [&order](const AlgSet &s) {

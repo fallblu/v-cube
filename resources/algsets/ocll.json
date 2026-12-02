@@ -1,0 +1,28 @@
+{
+  "format": "v-cube.algset",
+  "version": 1,
+  "id": "ocll",
+  "name": "OCLL",
+  "description": "Orientation of the last layer corners, with the edges already oriented: 7 cases.",
+  "builtin": true,
+  "free": "LL:p",
+  "mask": {"llCorners": "orientation", "llEdges": "orientation", "rest": "full"},
+  "view": "top",
+  "aufBefore": true,
+  "aufAfter": true,
+  "targetSeconds": 2.5,
+  "groups": [
+    {
+      "name": "Corner orientation",
+      "cases": [
+        {"id": "sune", "name": "Sune", "state": "LUBUUUUURFRURRRRRRFFUFFFFFFDDDDDDDDDBLLLLLLLLRBUBBBBBB", "algs": []},
+        {"id": "antisune", "name": "Antisune", "state": "BUUUUULUFURRRRRRRRUFRFFFFFFDDDDDDDDDULFLLLLLLBBLBBBBBB", "algs": []},
+        {"id": "h", "name": "H", "state": "LURUUULURFRBRRRRRRUFUFFFFFFDDDDDDDDDBLFLLLLLLUBUBBBBBB", "algs": []},
+        {"id": "pi", "name": "Pi", "state": "BURUUUFURFRBRRRRRRLFUFFFFFFDDDDDDDDDULULLLLLLUBLBBBBBB", "algs": []},
+        {"id": "u", "name": "U (Headlights)", "state": "LURUUUUUURRBRRRRRRFFFFFFFFFDDDDDDDDDBLLLLLLLLUBUBBBBBB", "algs": []},
+        {"id": "t", "name": "T", "state": "LUUUUULUURRRRRRRRRUFFFFFFFFDDDDDDDDDBLFLLLLLLBBUBBBBBB", "algs": []},
+        {"id": "l", "name": "L (Bowtie)", "state": "BUUUUUUURFRRRRRRRRFFUFFFFFFDDDDDDDDDULLLLLLLLBBLBBBBBB", "algs": []}
+      ]
+    }
+  ]
+}

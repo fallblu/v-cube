@@ -2194,6 +2194,7 @@ void GuiTest::quizAsksAmongLookAlikes() {
 
 void GuiTest::drillArmsAndStopsItself() {
   OPEN_PAGE(drill, DrillPage, Drill);
+  drill->drillSet("pll", false); // the set with the T perm alg
   // Drill every case, not only those learned in Learn.
   auto *pool = lastChild<QComboBox>(drill, [](QComboBox *box) {
     return box->findText("Being learned") >= 0;
@@ -2740,7 +2741,7 @@ void GuiTest::pagesTakeTheKeyboard() {
   QTest::keyClick(window_.get(), Qt::Key_Down);
   QTreeWidgetItem *picked = tables[0]->currentItem();
   QVERIFY(picked && picked->isSelected());
-  QCOMPARE(picked->text(0), QString("PLL"));
+  QCOMPARE(picked->text(0), QString("OCLL"));
   QTest::keyClick(window_.get(), Qt::Key_Return);
   QTRY_COMPARE(shownPage(*window_), page<LearnPage>());
 

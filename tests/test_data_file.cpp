@@ -614,7 +614,7 @@ TEST_CASE("a file of the wrong kind is named as users know it") {
 TEST_CASE("an unreadable set says where it is and what to do") {
   QTemporaryDir tmp;
   writeText(tmp.filePath("installed-builtins.json"),
-            R"(["oll", "pll", "2look-oll", "2look-pll"])");
+            R"(["ocll", "oll", "pll"])");
   writeText(tmp.filePath("mine.json"), R"({"format": "v-cube.algset",)");
   AlgLibrary lib = loadedLibrary(tmp.path());
   REQUIRE(lib.errors().size() == 1);
@@ -627,7 +627,7 @@ TEST_CASE("an unreadable set says where it is and what to do") {
 TEST_CASE("keys an alg set doesn't use are named, and the set still loads") {
   QTemporaryDir tmp;
   writeText(tmp.filePath("installed-builtins.json"),
-            R"(["oll", "pll", "2look-oll", "2look-pll"])");
+            R"(["ocll", "oll", "pll"])");
   writeText(tmp.filePath("mine.json"), R"({"format": "v-cube.algset",
     "version": 1, "id": "mine", "targetSecond": 2, "groups": [{"name": "G",
     "colour": 1, "cases": [{"id": "a", "state":
