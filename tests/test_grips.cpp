@@ -314,3 +314,34 @@ TEST_CASE("the user's algs have a trick for every move", "[grips]") {
     CHECK(plan(a).untricked == 0);
   }
 }
+
+TEST_CASE("a plan shows which way a half turn goes", "[grips]") {
+  GripModel m = standardGripModel();
+  std::string text = gripPlanText(plan("R2'"), m);
+  CHECK(text.find("R2'") != std::string::npos);
+  CHECK(text.find("down") != std::string::npos);
+  std::string up = gripPlanText(plan("R2"), m);
+  CHECK(up.find("up") != std::string::npos);
+  CHECK(up.find("down") == std::string::npos);
+}
+
+TEST_CASE("half turns are spelled from their plan", "[grips]") {
+  GripModel m = standardGripModel();
+  Alg in = parseAlgOrEmpty("R U R' U R U2 R'");
+  Alg out = spellFromPlan(in, m);
+  CHECK(sameTurns(out, in));
+  Alg other = in;
+  other[5] = parseAlgOrEmpty("U2'")[0];
+  CHECK(gripCost(other, m) < gripCost(in, m));
+  // The cheaper spelling is chosen: a left index double flick here.
+  CHECK(toString(out) == "R U R' U R U2' R'");
+  // Other moves are unchanged, and an alg with no half turn is returned as is.
+  CHECK(spellFromPlan(parseAlgOrEmpty("R U R' U'"), m) ==
+        parseAlgOrEmpty("R U R' U'"));
+  // A half turn written the expensive way is respelled.
+  GripModel only = m;
+  for (GripTrick &t : only.tricks) {
+    t.on = t.move != "R2";
+  }
+  CHECK(toString(spellFromPlan(parseAlgOrEmpty("R2 U"), only)) == "R2' U");
+}

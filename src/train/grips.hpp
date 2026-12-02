@@ -141,4 +141,10 @@ double gripCost(const Alg &alg, const GripModel &model);
 // The plan as text, a line per move with its regrips, for copying.
 std::string gripPlanText(const GripPlan &plan, const GripModel &model);
 
+// The alg with each half turn written R2 or R2' (and likewise for every
+// other half turn) as its cheapest plan turns it. The moves turn the cube
+// as before (sameTurns holds); only the spelling of half turns changes. A
+// half turn the model has no trick for either way keeps its spelling.
+Alg spellFromPlan(const Alg &alg, const GripModel &model);
+
 } // namespace vcube

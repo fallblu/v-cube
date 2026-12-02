@@ -633,4 +633,39 @@ std::string gripPlanText(const GripPlan &plan, const GripModel &model) {
   return out;
 }
 
+Alg spellFromPlan(const Alg &alg, const GripModel &model) {
+  // Each half turn is tried both ways with the rest as they stand, keeping
+  // the spelling of the cheaper whole plan (the current one on a tie), until
+  // a pass changes nothing: the spellings interact through the grips.
+  Alg out = alg;
+  auto halfTurn = [](Move m) { return m.amount == 2; };
+  if (std::ranges::none_of(out, halfTurn)) {
+    return out;
+  }
+  double best = gripCost(out, model);
+  for (int pass = 0; pass < 4; ++pass) {
+    bool changed = false;
+    for (Move &m : out) {
+      if (!halfTurn(m)) {
+        continue;
+      }
+      Move other = m;
+      other.written = writtenTurns(m) > 0 ? -2 : 0; // 0 is the plain R2
+      Move was = m;
+      m = other;
+      double cost = gripCost(out, model);
+      if (cost < best - 1e-9) {
+        best = cost;
+        changed = true;
+      } else {
+        m = was;
+      }
+    }
+    if (!changed) {
+      break;
+    }
+  }
+  return out;
+}
+
 } // namespace vcube

@@ -52,9 +52,12 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
   job_ = job;
   updateGenControls();
   SearchOptions options = searchOptions();
+  // Generated algs are spelled as the chosen profile's grips turn their
+  // half turns (the standard grips for a profile that isn't a grip one).
+  const GripModel grips = profile().grips.value_or(standardGripModel());
   QString moves = qs(options.moves.display());
   genStatus_->setText(tr("Starting…"));
-  jobFuture_ = QtConcurrent::run([this, job, cases, options, moves] {
+  jobFuture_ = QtConcurrent::run([this, job, cases, options, moves, grips] {
     int done = 0;
     int unsolvable = 0;
     QString last;
@@ -70,8 +73,8 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
               : QString();
       SearchCallbacks cb;
       LabCaseKey k = c.key;
-      cb.result = [this, job, k](const SearchResult &r) {
-        std::string text = r.text;
+      cb.result = [this, job, k, grips](const SearchResult &r) {
+        std::string text = toString(spellFromPlan(parseAlgOrEmpty(r.text), grips));
         QMetaObject::invokeMethod(
             this,
             [this, job, k, text] {
