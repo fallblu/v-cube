@@ -163,8 +163,13 @@ void LibraryPage::updateSummary(const AlgCase &c) {
   } else if (a && a->main) {
     // The alg as typed, what the picture already did greyed.
     caseSummary_->setTextFormat(Qt::RichText);
-    caseSummary_->setText(
-        tr("Shown from this alg: %1").arg(algHtml(*a->shown)));
+    QTreeWidgetItem *item = algList_->currentItem();
+    const bool selectedShown =
+        item && a->shownAlg == static_cast<std::size_t>(
+                                   algList_->indexOfTopLevelItem(item));
+    caseSummary_->setText((selectedShown ? tr("Shown from this alg: %1")
+                                         : tr("Shown from the main alg: %1"))
+                              .arg(algHtml(*a->shown)));
   } else {
     caseSummary_->setText(c.algs.empty() ? tr("No algs yet.")
                                          : tr("No alg solves this case yet."));
@@ -234,6 +239,8 @@ void LibraryPage::refreshAlgList() {
   refreshChecks();
   updateGrips();
 }
+
+QString LibraryPage::caseSummaryText() const { return caseSummary_->text(); }
 
 const CaseAnalysis *LibraryPage::selectedAnalysis(const AlgCase &c) {
   QTreeWidgetItem *item = algList_->currentItem();

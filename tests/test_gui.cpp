@@ -2549,6 +2549,14 @@ void GuiTest::libraryPictureFollowsSelection() {
   list->setCurrentItem(list->topLevelItem(0));
   QVERIFY(library->pictureShown() == pictureOne);
   QVERIFY(!list->topLevelItem(0)->text(1).contains("(U"));
+  QVERIFY(library->caseSummaryText().startsWith("Shown from this alg"));
+
+  // A failing alg selected: the picture is the main alg's, and says so.
+  QVERIFY(
+      library->setCaseAlgs("pll", "Ua", {first, second, "R U R'"}, "Set algs"));
+  list->setCurrentItem(list->topLevelItem(2));
+  QVERIFY(library->pictureShown() == pictureOne);
+  VERIFY_CONTAINS(library->caseSummaryText(), "Shown from the main alg");
 }
 
 // Two cases may share a name: "Other case…" still files the alg under the

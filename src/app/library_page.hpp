@@ -85,6 +85,8 @@ public:
   // The case picture's facelets as drawn (for tests): the case as the
   // selected alg sees it.
   const FaceletCube &pictureShown() const { return pictureShown_; }
+  // The line under the picture (for tests).
+  QString caseSummaryText() const;
   // Undoes the last change, as Edit > Undo does; false if there is none.
   bool undoLast();
   // Sets a case's algs for another mode (Alg Lab), as one undoable edit
