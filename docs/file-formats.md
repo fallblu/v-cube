@@ -98,7 +98,7 @@ Every data file is a JSON object with a `format` and a `version`:
 | Untimed sessions | `v-cube.untimed` | 1 |
 | Move Count sessions | `v-cube.movecount` | 1 |
 | EO Cross, F2L, TSLE | `v-cube.practice` | 1 |
-| Alg Lab | `v-cube.alglab` | 2 (added grip profiles; a version 1 file gets the built-in one) |
+| Alg Lab | `v-cube.alglab` | 3 (2 added grip profiles, a version 1 file gets the built-in one; 3 came with new fingertricks, an older file's untouched built-in profiles are replaced by the new ones) |
 
 A file with another `format` can't be read. A missing `version` is read as
 1. Unknown keys are ignored (in an alg set, the app names them at startup,
@@ -426,7 +426,7 @@ The modes' choices are in the settings file under `[eocross]`, `[f2l]` and
 
 ```json
 {
-  "format": "v-cube.alglab", "version": 2, "current": 0,
+  "format": "v-cube.alglab", "version": 3, "current": 0,
   "sessions": [{"id": "3fa2c41b09de", "name": "Session 1",
                 "cube": "physical", "order": "interleaved", "reps": 12,
                 "warmup": 1, "trim": 0, "randomAuf": false,
