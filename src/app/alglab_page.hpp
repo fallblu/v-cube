@@ -73,6 +73,10 @@ public:
   // The case picture's facelets as drawn (for tests): the case as the
   // current alg sees it.
   const FaceletCube &pictureShown() const { return pictureShown_; }
+  // For tests: generated algs wait to be respelled until the search is
+  // stopped, and how many found algs are waiting to be added.
+  void holdSpellingForTests(bool hold) { holdSpelling_ = hold; }
+  int spellingBacklog() const { return spellingBacklog_; }
   // Changes a set case's algs (as Library's undoable edit, which the window
   // sets up); false if it couldn't be saved.
   using AlgEditor =
@@ -145,6 +149,8 @@ private:
   CandidateCache candidateCache_;
   FollowedAlg follow_;
   FaceletCube pictureShown_;
+  std::atomic<bool> holdSpelling_ = false;
+  std::atomic<int> spellingBacklog_ = 0;
   // The case the table is of, and how many of its candidateRows() it has
   // (shown or hidden).
   std::optional<LabCaseKey> tableCase_;

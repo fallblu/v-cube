@@ -513,6 +513,7 @@ private slots:
   void keptScramblesAddTheirRows();
   void algLabFilterKeepsTheCaseShown();
   void algLabSearchAddsRowsAsItFindsThem();
+  void algLabStopKeepsAlgsWaitingToBeRespelled();
   void algLabLengthLimitAppliesDuringASearch();
   void untimedSpaceHoldRunsOnThePageClock();
   void timedDriverLeavesAndLosesTheKeyboard();
@@ -4680,6 +4681,58 @@ void GuiTest::algLabSearchAddsRowsAsItFindsThem() {
     keys.insert(candidates->item(row, 0)->data(Qt::UserRole).toString());
   }
   QCOMPARE(keys.size(), candidates->rowCount());
+  lengthMode->setCurrentIndex(wasMode);
+  maxLength->setValue(wasLength);
+  maxResults->setValue(wasResults);
+}
+
+// Algs found but still waiting to be respelled when the search is stopped
+// are kept as found: the table has every alg the summary counts.
+void GuiTest::algLabStopKeepsAlgsWaitingToBeRespelled() {
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("oll", "oll2");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  auto *lengthMode = lastChild<QComboBox>(
+      lab, [](QComboBox *b) { return b->findText("Every length") >= 0; });
+  auto *maxLength = lastChild<QSpinBox>(
+      lab, [](QSpinBox *b) { return b->prefix() == "up to "; });
+  auto *maxResults = lastChild<QSpinBox>(
+      lab, [](QSpinBox *b) { return b->prefix() == "at most "; });
+  auto *find = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Find algs"; });
+  auto *stop = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Stop"; });
+  QVERIFY(candidates && lengthMode && maxLength && maxResults && find && stop);
+  const int wasMode = lengthMode->currentIndex();
+  const int wasLength = maxLength->value();
+  const int wasResults = maxResults->value();
+  lengthMode->setCurrentIndex(lengthMode->findText("Every length"));
+  maxLength->setValue(20);
+  maxResults->setValue(8);
+  const int before = candidates->rowCount();
+  lab->holdSpellingForTests(true);
+  find->click();
+  // The search reaches its cap with every alg it found still waiting.
+  QTRY_VERIFY_WITH_TIMEOUT(lab->spellingBacklog() == 8, 30000);
+  QVERIFY(stop->isEnabled());
+  QCOMPARE(candidates->rowCount(), before);
+  stop->click();
+  QTRY_VERIFY_WITH_TIMEOUT(!stop->isEnabled(), 20000);
+  lab->holdSpellingForTests(false);
+  QCOMPARE(lab->spellingBacklog(), 0);
+  auto *status = lastChild<QLabel>(
+      lab, [](QLabel *l) { return l->text().contains(", shortest "); });
+  QVERIFY(status);
+  QVERIFY2(status->text().startsWith("8 algs"), qPrintable(status->text()));
+  QCOMPARE(candidates->rowCount(), before + 8);
+
+  std::vector<std::string> added;
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    added.push_back(
+        candidates->item(r, 0)->data(Qt::UserRole).toString().toStdString());
+  }
+  removeCandidates(lab, added); // the set's algs stay
   lengthMode->setCurrentIndex(wasMode);
   maxLength->setValue(wasLength);
   maxResults->setValue(wasResults);

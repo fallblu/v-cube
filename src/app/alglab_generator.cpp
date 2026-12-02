@@ -2,6 +2,7 @@
 #include "app/alglab_private.hpp"
 #include "app/ui_text.hpp"
 
+#include <QThread>
 #include <QThreadPool>
 
 namespace vcube {
@@ -85,15 +86,22 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
       LabCaseKey k = c.key;
       cb.result = [this, job, k, &grips, &set,
                    &spelling](const SearchResult &r) {
+        ++spellingBacklog_;
         spelling.start([this, job, k, &grips, &set, alg = r.alg] {
-          if (job->stop) {
-            return;
+          while (holdSpelling_ && !job->stop) {
+            QThread::msleep(1);
           }
+          // Once stopped, the algs still waiting are added as found, so
+          // that every alg the search counts is kept, in the move set and
+          // with the counts it has either way.
           std::string text =
-              toString(handSpelling(alg, grips, RespellLimits{&set, false}));
+              job->stop ? toString(alg)
+                        : toString(handSpelling(alg, grips,
+                                                RespellLimits{&set, false}));
           QMetaObject::invokeMethod(
               this,
               [this, job, k, text] {
+                --spellingBacklog_;
                 if (std::ranges::find(job->dropped, k) != job->dropped.end()) {
                   return;
                 }
