@@ -377,6 +377,23 @@ bool askPlain(QWidget *parent, const QString &title, const QString &text,
   return box.exec() == QMessageBox::Yes;
 }
 
+bool askReplaceAlg(QWidget *parent, const QString &title, const QString &old,
+                   const QString &now) {
+  QMessageBox box(
+      QMessageBox::Question, title,
+      QObject::tr("Replace \"%1\" with \"%2\"?\n\nThey are the same turns "
+                  "written differently, and a case keeps only one of them. "
+                  "Ctrl+Z takes the change back.")
+          .arg(old, now),
+      QMessageBox::Cancel, parent);
+  box.setTextFormat(Qt::PlainText);
+  QPushButton *replace =
+      box.addButton(QObject::tr("Replace"), QMessageBox::AcceptRole);
+  box.setDefaultButton(replace);
+  box.exec();
+  return box.clickedButton() == replace;
+}
+
 QString plainTip(const QString &text) {
   if (!Qt::mightBeRichText(text)) {
     return text;

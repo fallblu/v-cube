@@ -462,6 +462,7 @@ private slots:
   void algLabPictureFollowsSelection();
   void algLabSetKeepsOneOfEachEffect();
   void respellForHandsOnlyProposes();
+  void librarySpellingOnlyDuplicateCanReplace();
   void fingertrickGuidance();
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
@@ -4922,7 +4923,8 @@ void GuiTest::algLabPictureFollowsSelection() {
 }
 
 // The set keeps one alg for each effect: R2' is R2, so adding "R2'" for an
-// alg it has changes nothing, and making it main moves the one it has.
+// alg it has asks whether to replace it (one undoable edit), and making it
+// main moves the one it has.
 void GuiTest::algLabSetKeepsOneOfEachEffect() {
   OPEN_PAGE(library, LibraryPage, Library);
   QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
@@ -4954,8 +4956,35 @@ void GuiTest::algLabSetKeepsOneOfEachEffect() {
   };
   const std::string turned = "R U R' U' R' F R2' U' R' U' R U R' F'";
   typeAndSelect(turned);
-  toSet->click();
+  auto answer = [](const QString &button) {
+    return [button](QWidget *m) {
+      if (auto *box = qobject_cast<QMessageBox *>(m)) {
+        for (QAbstractButton *b : box->buttons()) {
+          if (b->text() == button) {
+            b->click();
+          }
+        }
+      }
+    };
+  };
+  {
+    ModalWatcher watcher(answer("Cancel"));
+    toSet->click();
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+    VERIFY_CONTAINS(
+        watcher.texts.front(),
+        QString("Replace \"%1\" with \"%2\"?").arg(kTPerm, qs(turned)));
+  }
   QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  {
+    ModalWatcher watcher(answer("Replace"));
+    toSet->click();
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  QVERIFY(library->undoLast());
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  lab->selectCase("pll", "T");
 
   const std::string other = "R2 F2 U R2 U2 F' U F' R2 F U' F' U F2";
   typeAndSelect(other);
@@ -4969,6 +4998,64 @@ void GuiTest::algLabSetKeepsOneOfEachEffect() {
   // Put back as it was, for the tests that follow.
   QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
   removeCandidates(lab, {turned, "R2' F2 U R2 U2 F' U F' R2 F U' F' U F2"});
+  window_->activateWindow(); // the message boxes took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+}
+
+// An alg added in Library that the case has spelled otherwise (R2' for R2,
+// as Respell for hands may give) can replace the one it has, as one
+// undoable edit, or not.
+void GuiTest::librarySpellingOnlyDuplicateCanReplace() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  library->selectCase("pll", "T");
+  auto *field = lastChild<QLineEdit>(library, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("New alg");
+  });
+  QVERIFY(field);
+  const std::string turned = "R U R' U' R' F R2' U' R' U' R U R' F'";
+  auto answer = [](const QString &button) {
+    return [button](QWidget *m) {
+      if (auto *box = qobject_cast<QMessageBox *>(m)) {
+        for (QAbstractButton *b : box->buttons()) {
+          if (b->text() == button) {
+            b->click();
+          }
+        }
+      }
+    };
+  };
+  {
+    ModalWatcher watcher(answer("Cancel"));
+    field->setText(qs(turned));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+    VERIFY_CONTAINS(
+        watcher.texts.front(),
+        QString("Replace \"%1\" with \"%2\"?").arg(kTPerm, qs(turned)));
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  QCOMPARE(field->text(), qs(turned)); // kept, to change or clear
+  {
+    ModalWatcher watcher(answer("Replace"));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QCOMPARE(watcher.seen, QStringList{"QMessageBox"});
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  QVERIFY(field->text().isEmpty());
+  // The very same alg again isn't asked about.
+  {
+    ModalWatcher watcher;
+    field->setText(qs(turned));
+    QMetaObject::invokeMethod(field, "returnPressed");
+    QVERIFY(watcher.seen.isEmpty());
+  }
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{turned});
+  field->clear();
+  QVERIFY(library->undoLast());
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+  window_->activateWindow(); // the message boxes took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
 }
 
 // "Respell for hands" offers the respelled alg and leaves the one typed as

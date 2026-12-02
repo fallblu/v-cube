@@ -452,7 +452,26 @@ void LibraryPage::addAlg() {
     return;
   }
   if (hasAlg(c->algs, text)) {
-    emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(text)));
+    // The same turns spelled otherwise (as Respell for hands may give):
+    // replaced in place if the user says so, as one undoable edit.
+    auto same = std::ranges::find_if(c->algs, [&](const std::string &a) {
+      return hasAlg(std::vector<std::string>{a}, text);
+    });
+    if (same == c->algs.end() || labAlgKey(*same) == labAlgKey(text)) {
+      emit message(tr("%1 already has \"%2\"").arg(qs(c->name), qs(text)));
+      return;
+    }
+    const auto row = static_cast<int>(same - c->algs.begin());
+    if (!askReplaceAlg(this, tr("Replace alg"), qs(*same), qs(text))) {
+      return;
+    }
+    QStringList texts;
+    for (const std::string &a : c->algs) {
+      texts << qs(a);
+    }
+    texts[row] = qs(text);
+    newAlgEdit_->clear();
+    storeAlgTexts(tr("Replace alg"), editor_.caseId, texts, row);
     return;
   }
   // Failing algs are kept, with a warning: the check shows what's wrong.

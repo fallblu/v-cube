@@ -388,7 +388,10 @@ Right-click > **Respell for hands** puts the alg, written for the chosen
 grip profile, in the new-alg field: the same turns, some done as wide
 turns, slices or after a rotation where that takes fewer regrips. It only
 proposes: the alg you typed stays as it is, and you add the new one or
-not.
+not. When the new one is the same turns with only its half turns written
+the other way (`R2'` for `R2`), the case keeps one of them, so adding it
+asks whether to **Replace** the old one with it (Ctrl+Z takes it back);
+the same goes for any alg you add that way.
 
 **Set properties…** (double-click a set, or Alt+Enter) has, with each
 option explained:
@@ -467,9 +470,10 @@ of the Score. **Algs shown** filters to the algs of a move set, **No
 rotations** hides algs with x, y or z, and the length box hides longer
 algs. Type an alg under the list to add it, or **Paste algs…**. **Add to
 session** puts the selected algs in the current test session, **Add to
-set** and **Make main alg** edit the set (Ctrl+Z takes them back),
-**Remove** forgets kept candidates and **Clear times…** forgets the
-selected algs' times. Right-click > **Respell for hands** adds each
+set** and **Make main alg** edit the set (Ctrl+Z takes them back; an alg
+the set has written otherwise, such as `R2'` for `R2`, is offered as a
+**Replace** of it), **Remove** forgets kept candidates and **Clear
+times…** forgets the selected algs' times. Right-click > **Respell for hands** adds each
 selected alg, written for the grip profile, as a new candidate beside it:
 the same turns, some done as wide turns, slices or after a rotation where
 that takes fewer regrips. It never replaces an alg: the ones you typed stay

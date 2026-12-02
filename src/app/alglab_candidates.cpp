@@ -1,5 +1,6 @@
 #include "app/alglab_page.hpp"
 #include "app/alglab_private.hpp"
+#include "app/page_parts.hpp"
 #include "app/ui_text.hpp"
 
 namespace vcube {
@@ -329,7 +330,7 @@ void AlgLabPage::addToSet(SetAlg how) {
     return;
   }
   std::vector<std::string> newAlgs = c->algs;
-  int added = 0;
+  int added = 0, replaced = 0;
   for (const std::string &a : algs) {
     // By effect: "R U2' R'" is "R U2 R'", which the set has already.
     auto it =
@@ -346,22 +347,32 @@ void AlgLabPage::addToSet(SetAlg how) {
     } else if (it == newAlgs.end()) {
       newAlgs.push_back(a);
       ++added;
+    } else if (labAlgKey(*it) != labAlgKey(a) &&
+               askReplaceAlg(this, tr("Add to set"), qs(*it), qs(a))) {
+      // Spelled otherwise: replaced in place, if the user says so.
+      *it = a;
+      ++replaced;
     }
   }
-  if (added == 0 || newAlgs == c->algs) {
+  if ((added == 0 && replaced == 0) || newAlgs == c->algs) {
     emit message(tr("The set has those algs already."));
     return;
   }
-  QString what = makeMain ? tr("Make main alg") : tr("Add algs");
+  QString what = makeMain     ? tr("Make main alg")
+                 : added == 0 ? tr("Replace algs")
+                              : tr("Add algs");
   if (!algEditor_(qs(set->id), qs(c->id), newAlgs, what)) {
     emit message(tr("Could not save the set."));
     return;
   }
   ++setEdits_;
-  emit message(makeMain ? tr("Made it the main alg of %1.").arg(case_->name)
-                        : plural(added, tr("Added %n alg to %1."),
-                                 tr("Added %n algs to %1."))
-                              .arg(case_->name));
+  emit message(makeMain     ? tr("Made it the main alg of %1.").arg(case_->name)
+               : added == 0 ? plural(replaced, tr("Replaced %n alg of %1."),
+                                     tr("Replaced %n algs of %1."))
+                                  .arg(case_->name)
+                            : plural(added, tr("Added %n alg to %1."),
+                                     tr("Added %n algs to %1."))
+                                  .arg(case_->name));
   showCase(case_->key);
 }
 
