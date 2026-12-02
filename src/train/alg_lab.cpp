@@ -49,6 +49,10 @@ std::string labAlgKey(std::string_view alg) {
   if (!parsed || parsed.alg.empty()) {
     return cleanAlgText(alg);
   }
+  // The key is the effect, so R2' and R3 are written R2 and R'.
+  for (Move &m : parsed.alg) {
+    m.written = 0;
+  }
   return toString(parsed.alg);
 }
 

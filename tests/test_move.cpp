@@ -1,3 +1,4 @@
+#include "cube/cubie.hpp"
 #include "cube/facelet.hpp"
 #include "cube/hold.hpp"
 #include "cube/move.hpp"
@@ -15,7 +16,7 @@ std::string roundTrip(std::string_view s) {
 TEST_CASE("parses face, wide, slice and rotation moves") {
   CHECK(roundTrip("R U R' U'") == "R U R' U'");
   CHECK(roundTrip("Rw r2 Uw' x y2 z' M E2 S'") == "r r2 u' x y2 z' M E2 S'");
-  CHECK(roundTrip("R2' U3 F4 B1") == "R2 U' B");
+  CHECK(roundTrip("R2' U3 F4 B1") == "R2' U3 B");
   CHECK(roundTrip("R\xE2\x80\x99 U`") == "R' U'");
 }
 
@@ -23,18 +24,37 @@ TEST_CASE("keeps the quarter turns a move is written with") {
   Alg a = parseAlgOrEmpty("R3 U3' F2' L R'");
   REQUIRE(a.size() == 5);
   CHECK(a[0] == Move{MoveType::R, 3, 3});
-  CHECK(a[1] == Move{MoveType::U, 1, 3});
+  CHECK(a[1] == Move{MoveType::U, 1, -3});
   CHECK(quarterTurns(a[0]) == 3);
   CHECK(quarterTurns(a[1]) == 3);
   CHECK(quarterTurns(a[2]) == 2);
   CHECK(quarterTurns(a[3]) == 1);
   CHECK(quarterTurns(a[4]) == 1);
   CHECK(a[4] == Move{MoveType::R, 3});
-  CHECK(toString(a) == "R' U F2 L R'");
+  CHECK(toString(a) == "R3 U3' F2' L R'");
   // Undoing three quarter turns takes three the other way.
-  CHECK(invert(parseAlgOrEmpty("U R3"))[0] == Move{MoveType::R, 1, 3});
-  CHECK(mirrorM(parseAlgOrEmpty("R3"))[0] == Move{MoveType::L, 1, 3});
+  CHECK(invert(parseAlgOrEmpty("U R3"))[0] == Move{MoveType::R, 1, -3});
+  CHECK(mirrorM(parseAlgOrEmpty("R3"))[0] == Move{MoveType::L, 1, -3});
   CHECK(simplify(parseAlgOrEmpty("R3 R2"))[0] == Move{MoveType::R, 1});
+}
+
+TEST_CASE("half and over-rotated turns keep their direction", "[move]") {
+  CHECK(toString(parseAlgOrEmpty("R2' U2 R3 L3' R'2")) == "R2' U2 R3 L3' R2'");
+  Move r2 = parseAlgOrEmpty("R2").front(), r2p = parseAlgOrEmpty("R2'").front();
+  CHECK(r2.amount == r2p.amount);
+  CHECK_FALSE(r2 == r2p);
+  CHECK(sameTurn(r2, r2p));
+  CHECK(writtenTurns(r2p) == -2);
+  CHECK(writtenTurns(parseAlgOrEmpty("R3'").front()) == -3);
+  CHECK(toString(invert(parseAlgOrEmpty("R2 U R3 F2'"))) == "F2 R3' U' R2'");
+  CHECK(toString(parseAlgOrEmpty("(R U2')2")) == "R U2' R U2'");
+  CHECK(toString(parseAlgOrEmpty("(R U2)'")) == "U2' R'");
+  CHECK(toString(parseAlgOrEmpty("[R2': U]")) == "R2' U R2");
+  CHECK(toString(simplify(parseAlgOrEmpty("R2' U R2 R2"))) == "R2' U");
+  CHECK(toString(simplify(parseAlgOrEmpty("R R"))) == "R2");
+  CHECK(toString(mirrorM(parseAlgOrEmpty("R2 U2'"))) == "L2' U2");
+  CHECK(cubieOf(parseAlgOrEmpty("R2'")) == cubieOf(parseAlgOrEmpty("R2")));
+  CHECK(htmCount(parseAlgOrEmpty("R3 R2'")) == 2);
 }
 
 TEST_CASE("parses groups, repetition, commutators and conjugates") {
@@ -52,7 +72,7 @@ TEST_CASE("reads the spaces and primes of copied text") {
   // Curly quotes, prime, acute accent.
   CHECK(roundTrip("R\xE2\x80\x98 U\xE2\x80\xB2 F\xC2\xB4") == "R' U' F'");
   // The prime may come before the 2.
-  CHECK(roundTrip("R'2 U2'") == "R2 U2");
+  CHECK(roundTrip("R'2 U2'") == "R2' U2'");
 }
 
 TEST_CASE("a prime and a count are measured as parseAlg reads them") {
@@ -134,7 +154,7 @@ TEST_CASE("reports parse errors") {
 TEST_CASE("refuses algs too big to be typos") {
   CHECK_FALSE(parseAlg("(((R U)1000)1000)1000"));
   CHECK_FALSE(parseAlg("R1001"));
-  CHECK(roundTrip("R1000 U999") == "U'");
+  CHECK(roundTrip("R1000 U999") == "U999");
   std::string deep(200000, '(');
   CHECK_FALSE(parseAlg(deep + "R"));
   std::string nested;
@@ -147,7 +167,7 @@ TEST_CASE("refuses algs too big to be typos") {
 }
 
 TEST_CASE("inverts, mirrors and simplifies") {
-  CHECK(toString(invert(parseAlgOrEmpty("R U2 F'"))) == "F U2 R'");
+  CHECK(toString(invert(parseAlgOrEmpty("R U2 F'"))) == "F U2' R'");
   CHECK(toString(mirrorM(parseAlgOrEmpty("R U R' F x M r"))) ==
         "L' U' L F' x M l'");
   CHECK(toString(mirrorS(parseAlgOrEmpty("F R B' z S"))) == "B' R' F z S");

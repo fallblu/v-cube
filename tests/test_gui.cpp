@@ -364,7 +364,7 @@ class GuiTest : public QObject {
         quarter.amount = 1;
         times = 2;
       }
-      quarter.quarters = 0;
+      quarter.written = 0;
       const KeyBinding *binding = nullptr;
       for (const KeyBinding &b : settings_.keymap.bindings) {
         if (b.move == quarter) {

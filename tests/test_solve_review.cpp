@@ -245,7 +245,7 @@ TEST_CASE("a whole solve is split into cross, pairs and last layer",
   CHECK(text.find("// LL (7 moves)") != std::string::npos);
   std::string url = reconstructionUrl(invert(solution), solution, s, "#1");
   CHECK(url.starts_with("https://alg.cubing.net/?setup="));
-  CHECK(url.find("R2_D-") != std::string::npos);
+  CHECK(url.find("R2-_D-") != std::string::npos);
 
   // A solve that never gets a cross has no phases.
   CHECK(solveSplits(after("R U F D L B R2 F'"), parseAlgOrEmpty("U"), {}, 0)
