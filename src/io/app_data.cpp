@@ -67,7 +67,8 @@ AppData::AppData(QString dataDir)
       lab(QDir(dataDir).filePath("alglab.json")),
       eoCross(QDir(dataDir).filePath("eocross.json")),
       f2l(QDir(dataDir).filePath("f2l.json")),
-      f2lNoEo(QDir(dataDir).filePath("f2l-noeo.json")), dataDir_(std::move(dataDir)) {}
+      f2lNoEo(QDir(dataDir).filePath("f2l-noeo.json")),
+      dataDir_(std::move(dataDir)) {}
 
 QString AppData::backupsDir() const {
   return QDir(dataDir_).filePath(kBackupsFolder);
@@ -116,14 +117,17 @@ AppData::LoadReport AppData::load() {
   loadPractice(f2l, "f2l.json", report.warnings);
   loadPractice(f2lNoEo, "f2l-noeo.json", report.warnings);
   // What F2L kept before it had the EO setting: CFOP's tries go to the
-  // EO-off file. (A file that couldn't be read isn't saved over.)
+  // EO-off file, which is saved first so that an interruption between the
+  // saves duplicates nothing that splitF2LByEo() doesn't undo, and loses
+  // nothing. (A file that couldn't be read was set aside, or isn't saved
+  // over.)
   const PracticeData eoBefore = f2l.data, noEoBefore = f2lNoEo.data;
   splitF2LByEo(f2l.data, f2lNoEo.data);
-  if (f2l.data != eoBefore) {
-    f2l.save();
-  }
   if (f2lNoEo.data != noEoBefore) {
     f2lNoEo.save();
+  }
+  if (f2l.data != eoBefore) {
+    f2l.save();
   }
   return report;
 }

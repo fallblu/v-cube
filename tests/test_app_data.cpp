@@ -58,6 +58,25 @@ TEST_CASE("the app data splits F2L's history by EO") {
   CHECK(again.f2l.data == data.f2l.data);
 }
 
+TEST_CASE("an unreadable EO-off F2L file loses nothing in the split") {
+  QTemporaryDir dir;
+  REQUIRE(dir.isValid());
+  writeText(dir.filePath("f2l.json"),
+            R"({"format": "v-cube.practice", "version": 1, "cards": {},
+                "learn": {}, "notes": {},
+                "timed": {"virtual/cfop": [{"timestamp": 7, "ms": 9000}]}})");
+  writeText(dir.filePath("f2l-noeo.json"), "not json");
+  AppData data(dir.path());
+  const AppData::LoadReport report = data.load();
+  CHECK(report.warnings.size() == 1);
+  // The tries are in the EO-off store, and the bad file is kept aside.
+  CHECK(data.f2lNoEo.data.timed.at("virtual/cfop").size() == 1);
+  CHECK(!data.f2lNoEo.setAsidePath().isEmpty());
+  CHECK(readText(data.f2lNoEo.setAsidePath()) == "not json");
+  CHECK(readText(dir.filePath("f2l-noeo.json")).contains("cfop"));
+  CHECK(!readText(dir.filePath("f2l.json")).contains("cfop"));
+}
+
 TEST_CASE("the app data backs up the files before it reads them") {
   QTemporaryDir dir;
   REQUIRE(dir.isValid());

@@ -471,3 +471,14 @@ TEST_CASE("untimed keys carry the cube kind", "[practice]") {
   CHECK(untimedKey(CubeKind::Virtual, "whole") == "whole");
   CHECK(untimedKey(CubeKind::Physical, "eocross") == "physical/eocross");
 }
+
+TEST_CASE("an F2L split run again adds no duplicates", "[practice]") {
+  PracticeData eo, noEo;
+  const PracticeTry a{.timestamp = 1, .ms = 9000},
+      b{.timestamp = 2, .ms = 8000};
+  noEo.timed["virtual/cfop"] = {a};
+  eo.timed["virtual/cfop"] = {a, b};
+  splitF2LByEo(eo, noEo);
+  CHECK(noEo.timed.at("virtual/cfop") == std::vector<PracticeTry>{a, b});
+  CHECK(eo.timed.empty());
+}

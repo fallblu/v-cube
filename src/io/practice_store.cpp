@@ -132,12 +132,16 @@ void splitF2LByEo(PracticeData &eo, PracticeData &noEo) {
       it = eo.timed.erase(it);
     } else if (ends(it->first, kMoved)) {
       std::vector<PracticeTry> &into = noEo.timed[it->first];
-      into.insert(into.end(), it->second.begin(), it->second.end());
+      // Tries already there (an interrupted split) aren't added again.
+      for (const PracticeTry &t : it->second) {
+        if (std::ranges::find(into, t) == into.end()) {
+          into.push_back(t);
+        }
+      }
       std::ranges::stable_sort(into, {}, &PracticeTry::timestamp);
       if (into.size() > PracticeData::kPerGroup) {
-        into.erase(into.begin(),
-                   into.end() - static_cast<std::ptrdiff_t>(
-                                    PracticeData::kPerGroup));
+        into.erase(into.begin(), into.end() - static_cast<std::ptrdiff_t>(
+                                                  PracticeData::kPerGroup));
       }
       it = eo.timed.erase(it);
     } else {
