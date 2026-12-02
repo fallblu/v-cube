@@ -49,7 +49,7 @@ int PracticePage::tabIndex(Tab t) const {
 
 PracticePage::PracticePage(AppSettings &settings, PracticeStore &store,
                            QWidget *parent)
-    : ModePage(parent), settings_(settings), store_(store), rng_(makeRng()) {}
+    : ModePage(parent), settings_(settings), store_(&store), rng_(makeRng()) {}
 
 PracticePage::~PracticePage() = default;
 
@@ -181,7 +181,7 @@ void PracticePage::build() {
 }
 
 void PracticePage::buildSide() {
-  list_ = new PracticeList(store_.data, settings_, this);
+  list_ = new PracticeList(store_->data, settings_, this);
   list_->setBusyCheck([this] { return isBusy(); });
   connect(list_, &PracticeList::activated, this,
           [this](const std::string &key, bool card) {
@@ -363,8 +363,15 @@ QString PracticePage::playLink(const Alg &alg, const QString &text) {
            text);
 }
 
+void PracticePage::useStore(PracticeStore &store) {
+  store_ = &store;
+  if (list_) {
+    list_->setData(store.data);
+  }
+}
+
 void PracticePage::save() {
-  saveInBackground(store_, this, [this](const QString &error) {
+  saveInBackground(*store_, this, [this](const QString &error) {
     emit message(
         tr("Could not save your %1 progress: %2").arg(stepName(), error));
   });
@@ -443,7 +450,7 @@ void PracticePage::nextLearn(LearnAhead ahead) {
   }
   const std::vector<std::string> pool = cardPool();
   const std::int64_t now = unixNow();
-  if (queueUnstarted(pool, store_.data.cards, now, settings_.srs)) {
+  if (queueUnstarted(pool, store_->data.cards, now, settings_.srs)) {
     save();
   }
   LearnPickOptions options;
@@ -451,7 +458,7 @@ void PracticePage::nextLearn(LearnAhead ahead) {
   options.rng = &rng_;
   options.dayEnd = localDayEnd();
   options.early = ahead == LearnAhead::Early;
-  LearnPick pick = pickLearnCase(pool, store_.data.cards, now, localDayStart(),
+  LearnPick pick = pickLearnCase(pool, store_->data.cards, now, localDayStart(),
                                  settings_.srs, options);
   if (!pick.caseId) {
     QString why;
@@ -506,7 +513,7 @@ void PracticePage::undoLast() {
     emit message(tr("Nothing to take back"));
     return;
   }
-  takeBack(store_.data.cards, *u);
+  takeBack(store_->data.cards, *u);
   save();
   refreshList();
   emit message(tr("Took back the grade of %1")
@@ -867,7 +874,7 @@ void PracticePage::conclude() {
   if (!item_.retry && !item_.recorded) {
     const std::int64_t now = unixNow();
     if (item_.graded) {
-      CaseProgress &p = store_.data.cards[item_.card];
+      CaseProgress &p = store_->data.cards[item_.card];
       item_.cardBefore = p.card;
       const Grade g = practiceGrade({.solvedWell = item_.outcome->result.good,
                                      .hinted = item_.hint,
@@ -892,9 +899,9 @@ void PracticePage::conclude() {
         t.inspectMs = item_.inspectMs;
         const std::int64_t limit = inspectionLimitMs();
         t.over = limit > 0 && item_.inspectMs > limit;
-        store_.data.addInspection(item_.group, t);
+        store_->data.addInspection(item_.group, t);
       } else {
-        store_.data.addLearn(item_.group, t);
+        store_->data.addLearn(item_.group, t);
       }
       item_.recorded = true;
     }
@@ -908,7 +915,7 @@ void PracticePage::conclude() {
 
 void PracticePage::introduced() {
   endDemo();
-  CaseProgress &p = store_.data.cards[item_.card];
+  CaseProgress &p = store_->data.cards[item_.card];
   const std::int64_t now = unixNow();
   undo_.push({.setId = modeId().toStdString(),
               .caseId = item_.card,
@@ -928,7 +935,7 @@ void PracticePage::introduced() {
 }
 
 void PracticePage::regrade(Grade g) {
-  CaseProgress &p = store_.data.cards[item_.card];
+  CaseProgress &p = store_->data.cards[item_.card];
   p.card = item_.cardBefore;
   review(p.card, g, unixNow(), settings_.srs, &rng_);
   if (!p.attempts.empty()) {
@@ -1037,7 +1044,7 @@ void PracticePage::timedFinish(std::int64_t ms, DrillFlow::Result result) {
   const std::string key = timedGroupKey();
   std::optional<std::int64_t> bestBefore;
   item_.meanBefore.reset();
-  if (auto it = store_.data.timed.find(key); it != store_.data.timed.end()) {
+  if (auto it = store_->data.timed.find(key); it != store_->data.timed.end()) {
     const PracticeSummary before = summarize(it->second);
     bestBefore = before.bestMs;
     item_.meanBefore = before.meanMs;
@@ -1052,7 +1059,7 @@ void PracticePage::timedFinish(std::int64_t ms, DrillFlow::Result result) {
     t.best = item_.outcome->result.bestMoves;
     t.extra = item_.outcome->result.extra;
     t.dnf = failed;
-    store_.data.addTimed(key, t);
+    store_->data.addTimed(key, t);
     item_.recorded = true;
     save();
     refreshList();
@@ -1067,7 +1074,7 @@ void PracticePage::timedToggleWrong() {
   if (!item_.recorded || !flow_.setWrong(!flow_.failed())) {
     return;
   }
-  if (PracticeTry *t = newestTry(store_.data.timed, timedGroupKey())) {
+  if (PracticeTry *t = newestTry(store_->data.timed, timedGroupKey())) {
     t->dnf = flow_.failed();
   }
   item_.gaveUp = flow_.failed();
@@ -1079,7 +1086,7 @@ void PracticePage::timedToggleWrong() {
 
 void PracticePage::timedDelete() {
   if (item_.recorded) {
-    dropNewestTry(store_.data.timed, timedGroupKey());
+    dropNewestTry(store_->data.timed, timedGroupKey());
     item_.recorded = false;
     save();
     refreshList();
@@ -1103,7 +1110,7 @@ void PracticePage::deleteLearnTry() {
   if (!item_.recorded || !item_.card.empty()) {
     return;
   }
-  dropNewestTry(tabTries(store_.data, tab_), item_.group);
+  dropNewestTry(tabTries(store_->data, tab_), item_.group);
   item_.recorded = false;
   save();
   refreshList();
@@ -1159,7 +1166,7 @@ void PracticePage::analysisArrived(int id) {
   item_.outcome = judge();
   if (item_.recorded && item_.card.empty()) {
     PracticeTry *t =
-        newestTry(tabTries(store_.data, tab_),
+        newestTry(tabTries(store_->data, tab_),
                   tab_ == Tab::Timed ? timedGroupKey() : item_.group);
     if (t && (before.result.extra != item_.outcome->result.extra ||
               before.result.bestMoves != item_.outcome->result.bestMoves)) {
@@ -1277,8 +1284,8 @@ QString PracticePage::gradeLine() const {
   if (!item_.graded || !item_.grade) {
     return {};
   }
-  auto it = store_.data.cards.find(item_.card);
-  if (it == store_.data.cards.end()) {
+  auto it = store_->data.cards.find(item_.card);
+  if (it == store_->data.cards.end()) {
     return {};
   }
   return vcube::gradeLine(*item_.grade, it->second.card.due, unixNow(),

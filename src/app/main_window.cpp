@@ -360,11 +360,8 @@ MainWindow::MainWindow(AppSettings &settings, QString dataDir, QWidget *parent)
   auto *algLab = add(AppMode::AlgLab, new AlgLabPage(settings_, data_.library,
                                                      data_.lab, stack_));
   auto *f2l = add(AppMode::F2L, new F2LPage(settings_, data_.library, data_.lab,
-                                            data_.f2l, stack_));
-  todayPage_ =
-      add(AppMode::Today,
-          new TodayPage(
-              settings_, data_, [f2l] { return f2l->cardPool(); }, stack_));
+                                            data_.f2l, data_.f2lNoEo, stack_));
+  todayPage_ = add(AppMode::Today, new TodayPage(settings_, data_, stack_));
   Q_ASSERT(std::ranges::none_of(pages_, [](ModePage *p) { return !p; }));
   for (ModePage *page : pages_) {
     stack_->addWidget(page);

@@ -44,6 +44,7 @@
 #include "cube/solver.hpp"
 #include "io/alglab_store.hpp"
 #include "io/algset_json.hpp"
+#include "io/app_data.hpp"
 #include "io/data_file.hpp"
 #include "io/library.hpp"
 #include "io/move_counts.hpp"
@@ -437,6 +438,9 @@ private slots:
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
   void f2lLearnAndTimed();
+  void f2lEoToggleSwitchesStore();
+  void f2lEoFromOldSetting();
+  void todayCountsBothF2LStores();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
   void practiceResultsAreWorded();
@@ -1401,8 +1405,8 @@ void GuiTest::f2lLearnAndTimed() {
   auto *tree = f2l->findChild<QTreeWidget *>("practiceList");
   QVERIFY(tree);
   QCOMPARE(caseRows(tree), 334);
-  // A solution chosen with CFOP that breaks EO isn't one with ZZ: the case
-  // is chosen for again there, and the CFOP one kept for CFOP.
+  // A solution chosen without EO that breaks it isn't one with EO: the
+  // case is chosen for again there (each keeps its own choices).
   {
     auto quarterFB = [](const Alg &alg) {
       return std::any_of(alg.begin(), alg.end(), [](Move m) {
@@ -1455,13 +1459,14 @@ void GuiTest::f2lLearnAndTimed() {
     }
     QTest::keyClick(window_.get(), Qt::Key_1);
     KEY_TO(f2l, Solving, Qt::Key_Return);
-    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{2});
+    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{1});
     QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
 
     f2l->setConfig(cfop);
     f2l->practiseCard(cfopKey);
     QCOMPARE(f2l->phase(), Phase::Solving);
-    QCOMPARE(f2l->usableSolutions().size(), std::size_t{2});
+    QCOMPARE(f2l->chosenSolutions(cfopKey).size(), std::size_t{1});
+    QCOMPARE(f2l->usableSolutions().size(), std::size_t{1});
   }
   cfop.eo = true;
   f2l->setConfig(cfop);
@@ -1471,6 +1476,152 @@ void GuiTest::f2lLearnAndTimed() {
   PracticeStore saved(QDir(dataDir_).filePath("f2l.json"));
   QVERIFY(saved.load());
   QVERIFY(saved.data == f2l->data());
+}
+
+void GuiTest::f2lEoToggleSwitchesStore() {
+  OPEN_PAGE(f2l, F2LPage, F2L);
+  QCheckBox *box = nullptr;
+  for (QCheckBox *c : f2l->findChildren<QCheckBox *>()) {
+    if (c->text() == "EO") {
+      box = c;
+    }
+  }
+  QVERIFY(box);
+  QVERIFY(box->isChecked());
+  QVERIFY(f2l->config().eo);
+
+  // A whole timed F2L, solved with the page's own moves; the attempt lands
+  // in the store of the check box's state, under that state's group.
+  auto timedSolve = [&] {
+    AnalysisOptions options;
+    options.config = f2l->config();
+    options.profile = builtinErgoProfiles().front();
+    f2l->selectTab(Tab::Timed);
+    QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Waiting);
+    QTest::keyClick(window_.get(), Qt::Key_Space);
+    CubieCube state = f2l->startState();
+    for (int algs = 0; !f2lDone(state, options.config); ++algs) {
+      QVERIFY(algs < 4);
+      std::vector<PairRank> ranks = rankPairs(state, options);
+      QVERIFY(!ranks.empty());
+      const Alg &alg = ranks.front().pair.best()->alg;
+      typeMoves(alg);
+      state.apply(alg);
+    }
+    QCOMPARE(f2l->timedPhase(), DrillFlow::Phase::Revealed);
+  };
+  // What each store holds, as written to its file.
+  auto onDisk = [this](const char *file) {
+    finishBackgroundWrites();
+    PracticeStore store(QDir(dataDir_).filePath(file));
+    store.load();
+    return store.data;
+  };
+  auto timedCount = [&](const char *file, const std::string &group) {
+    const PracticeData d = onDisk(file);
+    return d.timed.contains(group) ? d.timed.at(group).size() : 0;
+  };
+  const std::string eoGroup = timedKey(CubeKind::Virtual, "zz");
+  const std::string noEoGroup = timedKey(CubeKind::Virtual, "cfop");
+  const std::size_t eoBefore = timedCount("f2l.json", eoGroup);
+  const std::size_t noEoBefore = timedCount("f2l-noeo.json", noEoGroup);
+
+  box->click();
+  QVERIFY(!box->isChecked());
+  QVERIFY(!f2l->config().eo);
+  timedSolve();
+  QCOMPARE(timedCount("f2l-noeo.json", noEoGroup), noEoBefore + 1);
+  QCOMPARE(timedCount("f2l.json", noEoGroup), std::size_t{0});
+  QCOMPARE(timedCount("f2l.json", eoGroup), eoBefore);
+  QVERIFY(f2l->data() == onDisk("f2l-noeo.json"));
+
+  QTest::qWait(DrillFlow::kGuardMs + 50);
+  box->click();
+  QVERIFY(box->isChecked());
+  QVERIFY(f2l->config().eo);
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
+  timedSolve();
+  QCOMPARE(timedCount("f2l.json", eoGroup), eoBefore + 1);
+  QCOMPARE(timedCount("f2l-noeo.json", noEoGroup), noEoBefore + 1);
+  QCOMPARE(timedCount("f2l-noeo.json", eoGroup), std::size_t{0});
+  // Learn's cards come from the store selected.
+  f2l->selectTab(Tab::Learn);
+  auto *tree = f2l->findChild<QTreeWidget *>("practiceList");
+  QVERIFY(tree);
+  QCOMPARE(static_cast<std::size_t>(caseRows(tree)),
+           pairCardPool(Edges::Oriented).size());
+  box->click();
+  QCOMPARE(static_cast<std::size_t>(caseRows(tree)),
+           pairCardPool(Edges::Any).size());
+  QVERIFY(f2l->data() == onDisk("f2l-noeo.json"));
+  box->click();
+  QVERIFY(f2l->data() == onDisk("f2l.json"));
+  // The choice is kept for the next start, in place of the old one.
+  QSettings q;
+  QVERIFY(q.value("f2l/eo").toBool());
+  QVERIFY(!q.contains("f2l/method"));
+}
+
+void GuiTest::f2lEoFromOldSetting() {
+  const std::vector<std::pair<QVariant, bool>> cases = {
+      {"zz-1", true},    {"zz", true},       {"cfop", false},
+      {"cfop-1", false}, {QVariant(), true}, {"garbage", true}};
+  for (const auto &[method, eo] : cases) {
+    QSettings q;
+    q.remove("f2l/eo");
+    q.remove("f2l/method");
+    if (method.isValid()) {
+      q.setValue("f2l/method", method);
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppData data(dir.path());
+    F2LPage fresh(settings_, data.library, data.lab, data.f2l, data.f2lNoEo);
+    QCOMPARE(fresh.config().eo, eo);
+    QCheckBox *box = nullptr;
+    for (QCheckBox *c : fresh.findChildren<QCheckBox *>()) {
+      if (c->text() == "EO") {
+        box = c;
+      }
+    }
+    QVERIFY2(box, qPrintable(method.toString()));
+    QCOMPARE(box->isChecked(), eo);
+    QCOMPARE(&fresh.data() == &data.f2l.data, eo);
+  }
+  QSettings q;
+  q.remove("f2l/eo");
+  q.remove("f2l/method");
+}
+
+void GuiTest::todayCountsBothF2LStores() {
+  OPEN_PAGE(today, TodayPage, Today);
+  today->activate();
+  finishBackgroundWrites();
+  auto waiting = [this](const char *file, Edges edges) {
+    PracticeStore store(QDir(dataDir_).filePath(file));
+    store.load();
+    return practiceWaiting(pairCardPool(edges), store.data.cards, unixNow(),
+                           localDayStart(), localDayEnd(), settings_.srs);
+  };
+  const PracticeWaiting eo = waiting("f2l.json", Edges::Oriented);
+  const PracticeWaiting noEo = waiting("f2l-noeo.json", Edges::Any);
+  QTreeWidgetItem *row = nullptr;
+  for (QTreeWidget *tree : today->findChildren<QTreeWidget *>()) {
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      if (tree->topLevelItem(i)->text(0) == "F2L pairs") {
+        row = tree->topLevelItem(i);
+      }
+    }
+  }
+  QVERIFY(row);
+  auto cell = [](int n) { return n > 0 ? QString::number(n) : QString("-"); };
+  QCOMPARE(row->text(1), cell(eo.due + noEo.due));
+  QCOMPARE(row->text(2), cell(eo.newLeft + noEo.newLeft));
+  QCOMPARE(row->text(3),
+           cell(eo.total - eo.started + noEo.total - noEo.started));
+  QCOMPARE(row->text(4), cell(eo.learned + noEo.learned));
+  // Without EO has cases of its own, which EO's count alone doesn't have.
+  QVERIFY(row->text(3) != cell(eo.total - eo.started));
 }
 
 void GuiTest::eoCrossLearnAndTimed() {

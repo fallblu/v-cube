@@ -6,6 +6,7 @@
 #include "app/ui_state.hpp"
 #include "app/ui_text.hpp"
 #include "app/widgets.hpp"
+#include "train/f2l.hpp"
 
 #include <QDate>
 #include <QDateTime>
@@ -108,9 +109,8 @@ std::vector<std::string> learnPool(const AlgSet &set) {
 }
 
 TodayPage::TodayPage(AppSettings &settings, const AppData &appData,
-                     CardPool f2lPool, QWidget *parent)
-    : ModePage(parent), settings_(settings), data_(appData),
-      f2lPool_(std::move(f2lPool)) {
+                     QWidget *parent)
+    : ModePage(parent), settings_(settings), data_(appData) {
   auto *layout = new QVBoxLayout(this);
   auto *title = new QLabel(tr("Today"), this);
   setTextRole(title, TextRole::Display, true);
@@ -330,20 +330,26 @@ void TodayPage::refresh() {
                                                     : tr("Open")});
     dueTotal += d.due;
   }
-  struct Practice {
-    AppMode::Id mode;
-    QString name;
-    const PracticeData &data;
-    const CardPool &pool;
-  };
-  for (const Practice &p :
-       {Practice{AppMode::F2L, tr("F2L pairs"), data_.f2l.data, f2lPool_}}) {
-    const PracticeWaiting w = practiceWaiting(
-        p.pool ? p.pool() : std::vector<std::string>{}, p.data.cards, unixNow(),
-        localDayStart(), localDayEnd(), settings_.srs);
+  // F2L's cards come from both of its stores: with EO and without.
+  {
+    static const std::vector<std::string> withEo =
+        pairCardPool(Edges::Oriented);
+    static const std::vector<std::string> withoutEo = pairCardPool(Edges::Any);
+    PracticeWaiting w;
+    for (const auto &[pool, store] : {std::pair{&withEo, &data_.f2l},
+                                      std::pair{&withoutEo, &data_.f2lNoEo}}) {
+      const PracticeWaiting one =
+          practiceWaiting(*pool, store->data.cards, unixNow(), localDayStart(),
+                          localDayEnd(), settings_.srs);
+      w.due += one.due;
+      w.newLeft += one.newLeft;
+      w.learned += one.learned;
+      w.started += one.started;
+      w.total += one.total;
+    }
     rows.push_back({{},
-                    p.mode,
-                    p.name,
+                    AppMode::F2L,
+                    tr("F2L pairs"),
                     w.due,
                     w.newLeft,
                     w.total - w.started,

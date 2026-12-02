@@ -33,10 +33,7 @@ class HintBar;
 class TodayPage : public ModePage {
   Q_OBJECT
 public:
-  // A practice mode's cards, as its page works them out.
-  using CardPool = std::function<std::vector<std::string>()>;
-
-  TodayPage(AppSettings &settings, const AppData &appData, CardPool f2lPool,
+  TodayPage(AppSettings &settings, const AppData &appData,
             QWidget *parent = nullptr);
 
   // Learn's due reviews (and learning steps) and the new cases left today,
@@ -67,7 +64,6 @@ private:
   // What the modes keep, as they have it in memory: read from there, a
   // refresh opens no file and sees what was just recorded.
   const AppData &data_;
-  CardPool f2lPool_;
   QLabel *streakLabel_ = nullptr;
   QPushButton *next_ = nullptr;
   QLabel *nextNote_ = nullptr;

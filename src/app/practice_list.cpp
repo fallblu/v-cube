@@ -46,7 +46,7 @@ PracticeTries &tabTries(PracticeData &data, PracticeTab tab) {
 
 PracticeList::PracticeList(PracticeData &practice, const AppSettings &settings,
                            QWidget *parent)
-    : QWidget(parent), data_(practice), settings_(settings),
+    : QWidget(parent), data_(&practice), settings_(settings),
       sittingStart_(unixNow()) {
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
@@ -72,7 +72,7 @@ PracticeList::PracticeList(PracticeData &practice, const AppSettings &settings,
 }
 
 const PracticeTries &PracticeList::tries() const {
-  return tabTries(std::as_const(data_), view_.tab);
+  return tabTries(std::as_const(*data_), view_.tab);
 }
 
 QString PracticeList::clock(std::int64_t ms) const {
@@ -145,8 +145,8 @@ void PracticeList::fillRow(QTreeWidgetItem *row, std::int64_t now,
     return;
   }
   if (row->data(0, kCardRole).toBool()) {
-    auto it = data_.cards.find(key);
-    const SrsCard card = it == data_.cards.end() ? SrsCard{} : it->second.card;
+    auto it = data_->cards.find(key);
+    const SrsCard card = it == data_->cards.end() ? SrsCard{} : it->second.card;
     const bool fresh = card.state == CardState::New || isQueued(card);
     QString status;
     if (fresh) {
@@ -214,7 +214,7 @@ void PracticeList::showSummary(const std::vector<std::string> &pool,
   if (tab == PracticeTab::Learn) {
     if (!pool.empty()) {
       PracticeWaiting w =
-          practiceWaiting(pool, data_.cards, unixNow(), localDayStart(),
+          practiceWaiting(pool, data_->cards, unixNow(), localDayStart(),
                           localDayEnd(), settings_.srs);
       line = tr("<b>%1</b> due · %2 new left today · %3 of %4 learned")
                  .arg(w.due)
@@ -296,11 +296,11 @@ void PracticeList::clear() {
     return;
   }
   if (tab == PracticeTab::Learn) {
-    data_.cards.clear();
+    data_->cards.clear();
   } else if (tab == PracticeTab::Timed) {
-    clearTimed(data_.timed, view_.cube);
+    clearTimed(data_->timed, view_.cube);
   } else {
-    tabTries(data_, tab).clear(); // Inspection's or Untimed's
+    tabTries(*data_, tab).clear(); // Inspection's or Untimed's
   }
   refresh();
   emit cleared();

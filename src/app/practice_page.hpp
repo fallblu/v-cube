@@ -130,7 +130,7 @@ public:
   QString scrambleText() const { return item_.scramble; }
   // The mode's solutions for the state are worked out.
   virtual bool analysisReady() const { return true; }
-  const PracticeData &data() const { return store_.data; }
+  const PracticeData &data() const { return store_->data; }
   // The Learn tab's cards (where Today sends).
   void showCards();
   // Sets a card's case up to practise, not graded.
@@ -276,7 +276,7 @@ protected:
   AppSettings &settings() { return settings_; }
   const AppSettings &settings() const { return settings_; }
   Rng &rng() { return rng_; }
-  PracticeData &editData() { return store_.data; }
+  PracticeData &editData() { return store_->data; }
   CubeView *cubeView() const { return cubeView_; }
   // The item is a solve whose outcome is up (either tab).
   bool finished() const;
@@ -291,6 +291,9 @@ protected:
   void chooseAgain();
   void showChoosing();
   void save();
+  // Keeps the mode's data in another store from now on (F2L's, with or
+  // without EO); the page fills its list again.
+  void useStore(PracticeStore &store);
   void fillList();
   void refreshList();
   // The colour of text that matters less.
@@ -300,7 +303,7 @@ protected:
 
 private:
   AppSettings &settings_;
-  PracticeStore &store_;
+  PracticeStore *store_;
   Rng rng_;
   Tab tab_ = Tab::Learn;
   bool physical_ = false;

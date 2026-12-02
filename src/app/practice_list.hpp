@@ -52,6 +52,10 @@ public:
   // While the page is busy, rows aren't activated and nothing is cleared.
   void setBusyCheck(std::function<bool()> busy) { busy_ = std::move(busy); }
 
+  // Reads another store's data from now on (F2L's with and without EO);
+  // the page fills the list again.
+  void setData(PracticeData &practice) { data_ = &practice; }
+
   // The rows of a tab, with their figures.
   void fill(const View &view, const std::vector<Row> &rows);
   // The figures again, after a try or a change of settings.
@@ -69,7 +73,7 @@ signals:
   void cleared();
 
 private:
-  PracticeData &data_;
+  PracticeData *data_;
   const AppSettings &settings_;
   View view_;
   std::int64_t sittingStart_;
