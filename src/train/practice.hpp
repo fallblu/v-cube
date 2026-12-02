@@ -88,6 +88,10 @@ struct PracticeData {
 // "virtual/eocross", "physical/zz-1".
 std::string timedKey(CubeKind cube, const std::string &group);
 
+// The key of an Untimed or Learn group's tries: the group as it is on the
+// virtual cube ("whole"), "physical/" + group on a physical one.
+std::string untimedKey(CubeKind cube, const std::string &group);
+
 // The newest try kept under `key`, which is the one a solve just recorded;
 // null when there is none.
 PracticeTry *newestTry(PracticeTries &tries, const std::string &key);

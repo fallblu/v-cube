@@ -439,3 +439,35 @@ TEST_CASE("the practice tabs' keys follow the phase", "[practice]") {
     CHECK_FALSE(PracticeFlow::key(press(K::Undo), s).handled);
   }
 }
+
+TEST_CASE("F2L history is split by EO and F2L - 1 is dropped", "[practice]") {
+  PracticeData eo, noEo;
+  eo.timed["virtual/zz"] = {PracticeTry{.timestamp = 1, .ms = 9000}};
+  eo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 2, .ms = 8000}};
+  eo.timed["physical/zz-1"] = {PracticeTry{.timestamp = 3}};
+  eo.timed["virtual/cfop-1"] = {PracticeTry{.timestamp = 4}};
+  eo.learn["whole"] = {PracticeTry{.timestamp = 5, .moves = 40}};
+  splitF2LByEo(eo, noEo);
+  CHECK(eo.timed.size() == 1);
+  CHECK(eo.timed.contains("virtual/zz"));
+  CHECK(noEo.timed.at("virtual/cfop").size() == 1);
+  CHECK(eo.learn.at("whole").size() == 1); // Untimed stays EO-on's
+  PracticeData eo2 = eo, noEo2 = noEo;
+  splitF2LByEo(eo2, noEo2); // idempotent
+  CHECK(eo2 == eo);
+  CHECK(noEo2 == noEo);
+}
+
+TEST_CASE("F2L history moved to EO off follows what is there", "[practice]") {
+  PracticeData eo, noEo;
+  noEo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 1}};
+  eo.timed["virtual/cfop"] = {PracticeTry{.timestamp = 2}};
+  splitF2LByEo(eo, noEo);
+  CHECK(noEo.timed.at("virtual/cfop").size() == 2);
+  CHECK(noEo.timed.at("virtual/cfop").back().timestamp == 2);
+}
+
+TEST_CASE("untimed keys carry the cube kind", "[practice]") {
+  CHECK(untimedKey(CubeKind::Virtual, "whole") == "whole");
+  CHECK(untimedKey(CubeKind::Physical, "eocross") == "physical/eocross");
+}

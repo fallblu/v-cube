@@ -35,6 +35,29 @@ TEST_CASE("the app data loads the practice files") {
   CHECK(readText(dir.filePath("tsle.json")) == tsle);
 }
 
+TEST_CASE("the app data splits F2L's history by EO") {
+  QTemporaryDir dir;
+  REQUIRE(dir.isValid());
+  writeText(dir.filePath("f2l.json"),
+            R"({"format": "v-cube.practice", "version": 1, "cards": {},
+                "learn": {}, "notes": {},
+                "timed": {"virtual/cfop": [{"timestamp": 7, "ms": 9000}],
+                          "virtual/zz": [{"timestamp": 8, "ms": 8000}]}})");
+  AppData data(dir.path());
+  data.load();
+  REQUIRE(data.f2lNoEo.data.timed.contains("virtual/cfop"));
+  CHECK(data.f2lNoEo.data.timed.at("virtual/cfop").size() == 1);
+  CHECK(!data.f2l.data.timed.contains("virtual/cfop"));
+  CHECK(QFile::exists(dir.filePath("f2l-noeo.json")));
+  CHECK(!readText(dir.filePath("f2l.json")).contains("cfop"));
+  // Both stores' tries count as F2L activity.
+  CHECK(activityEvents(data, 0).size() == 2);
+  AppData again(dir.path());
+  again.load();
+  CHECK(again.f2lNoEo.data == data.f2lNoEo.data);
+  CHECK(again.f2l.data == data.f2l.data);
+}
+
 TEST_CASE("the app data backs up the files before it reads them") {
   QTemporaryDir dir;
   REQUIRE(dir.isValid());

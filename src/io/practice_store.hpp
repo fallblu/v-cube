@@ -15,7 +15,8 @@
 namespace vcube {
 
 // What EO Cross and F2L mode keep (see practice.hpp), one JSON file
-// per mode: eocross.json and f2l.json in the data folder.
+// per mode: eocross.json and f2l.json in the data folder (F2L without EO
+// has f2l-noeo.json).
 //
 // {"format": "v-cube.practice", "version": 1,
 //  "cards": {"cases": {"URF1-UB0": {"card": {...}, "attempts": [...]}}},
@@ -25,7 +26,7 @@ namespace vcube {
 //  "inspection": {"eocross": [{"timestamp": ..., "inspect": 9300,
 //    "moves": 8, "best": 7, "extra": 1, "over": true}]},
 //  "choices": {"front/URF1-UB0": ["U R U' R'", "y' U' L' U L"]},
-//  "notes": {"ocll/sune": "R U R' U R U2 R'"}}
+//  "notes": {}}
 // "cards" is written as an alg set's progress is; "learn" holds the
 // Untimed tab's solves. Of a try, "ms", "moves", "best" and "inspect" are
 // left out when 0, "extra" when it isn't known, and "dnf", "hint" and
@@ -69,6 +70,12 @@ protected:
 private:
   mutable PracticeJsonCache cache_;
 };
+
+// F2L keeps two files, f2l.json (EO on) and f2l-noeo.json (EO off). Moves
+// every timed key ending "/cfop" from `eo` into `noEo`, under the same key
+// and after the tries already there, and drops the keys ending "/zz-1" or
+// "/cfop-1" (F2L - 1 is gone). Idempotent.
+void splitF2LByEo(PracticeData &eo, PracticeData &noEo);
 
 // The modes kept other files under the same names before they had
 // Learn and Timed tabs ("v-cube.eocross", "v-cube.f2l").

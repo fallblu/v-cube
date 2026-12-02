@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <string_view>
 
 namespace vcube {
 
@@ -119,6 +120,30 @@ PracticeData practiceFromJson(const QJsonObject &o) {
     data.notes[ss(it.key())] = ss(it.value().toString());
   }
   return data;
+}
+
+void splitF2LByEo(PracticeData &eo, PracticeData &noEo) {
+  constexpr std::string_view kMoved = "/cfop";
+  const auto ends = [](const std::string &key, std::string_view tail) {
+    return std::string_view(key).ends_with(tail);
+  };
+  for (auto it = eo.timed.begin(); it != eo.timed.end();) {
+    if (ends(it->first, "/zz-1") || ends(it->first, "/cfop-1")) {
+      it = eo.timed.erase(it);
+    } else if (ends(it->first, kMoved)) {
+      std::vector<PracticeTry> &into = noEo.timed[it->first];
+      into.insert(into.end(), it->second.begin(), it->second.end());
+      std::ranges::stable_sort(into, {}, &PracticeTry::timestamp);
+      if (into.size() > PracticeData::kPerGroup) {
+        into.erase(into.begin(),
+                   into.end() - static_cast<std::ptrdiff_t>(
+                                    PracticeData::kPerGroup));
+      }
+      it = eo.timed.erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 QJsonObject removeOldPracticeFile(const QString &path) {

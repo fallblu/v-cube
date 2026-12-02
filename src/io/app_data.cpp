@@ -66,7 +66,8 @@ AppData::AppData(QString dataDir)
       moveCounts(QDir(dataDir).filePath("movecounts.json")),
       lab(QDir(dataDir).filePath("alglab.json")),
       eoCross(QDir(dataDir).filePath("eocross.json")),
-      f2l(QDir(dataDir).filePath("f2l.json")), dataDir_(std::move(dataDir)) {}
+      f2l(QDir(dataDir).filePath("f2l.json")),
+      f2lNoEo(QDir(dataDir).filePath("f2l-noeo.json")), dataDir_(std::move(dataDir)) {}
 
 QString AppData::backupsDir() const {
   return QDir(dataDir_).filePath(kBackupsFolder);
@@ -113,6 +114,17 @@ AppData::LoadReport AppData::load() {
             report.warnings);
   loadPractice(eoCross, "eocross.json", report.warnings);
   loadPractice(f2l, "f2l.json", report.warnings);
+  loadPractice(f2lNoEo, "f2l-noeo.json", report.warnings);
+  // What F2L kept before it had the EO setting: CFOP's tries go to the
+  // EO-off file. (A file that couldn't be read isn't saved over.)
+  const PracticeData eoBefore = f2l.data, noEoBefore = f2lNoEo.data;
+  splitF2LByEo(f2l.data, f2lNoEo.data);
+  if (f2l.data != eoBefore) {
+    f2l.save();
+  }
+  if (f2lNoEo.data != noEoBefore) {
+    f2lNoEo.save();
+  }
   return report;
 }
 
@@ -153,7 +165,8 @@ std::vector<ActivityEvent> activityEvents(const AppData &data,
   // The practice modes: every card's try and every solve kept.
   for (const auto &[practised, mode] :
        {std::pair{&data.eoCross.data, int(ActivityMode::EoCross)},
-        std::pair{&data.f2l.data, int(ActivityMode::F2L)}}) {
+        std::pair{&data.f2l.data, int(ActivityMode::F2L)},
+        std::pair{&data.f2lNoEo.data, int(ActivityMode::F2L)}}) {
     const PracticeData &kept = *practised;
     for (const auto &[id, p] : kept.cards) {
       for (const Attempt &a : p.attempts) {

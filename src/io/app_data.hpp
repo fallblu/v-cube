@@ -49,7 +49,8 @@ public:
   MoveCountStore moveCounts;
   AlgLabStore lab;
   PracticeStore eoCross;
-  PracticeStore f2l;
+  PracticeStore f2l;     // EO on
+  PracticeStore f2lNoEo; // EO off
 
 private:
   QString dataDir_;

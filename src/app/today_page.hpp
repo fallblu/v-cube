@@ -55,7 +55,7 @@ public:
 signals:
   // A set was double-clicked: learn it.
   void learnSetRequested(const QString &setId);
-  // The cards of a practice mode (F2L) was asked for: its Learn
+  // The cards of a practice mode (F2L) were asked for: its Learn
   // tab, one unit at a time.
   void practiceRequested(AppMode::Id mode);
 
