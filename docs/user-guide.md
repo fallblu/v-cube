@@ -36,8 +36,11 @@ anyway.
 
 - **Today** shows, for each alg set, the reviews due today, the new cases
   Learn can still bring in today, the cases queued and the cases learned.
-  The cards of F2L mode, with EO and without, are listed with the sets,
-  with a button that opens the mode's Learn tab. It also shows your
+  The cards of F2L mode are listed with the sets, a row for each EO
+  setting (**ZZ F2L pairs** and **CFOP F2L pairs**), each counted from its
+  own cards, with a button that opens the mode's Learn tab with that
+  setting. A setting with no card started has no row, unless F2L is set
+  to it. It also shows your
   practice streak and what you did in each mode, with the time spent, today
   and over the last 7 days (F2L with and without EO together). The button
   at the top says what to do next: review every set's due cases together,
@@ -870,7 +873,7 @@ and EO Cross were first done, and each part shows its moves and what it
 The two are separate: each keeps its own cards, Untimed solves and Timed
 solves (in `f2l.json` with EO and `f2l-noeo.json` without, see
 [file-formats.md](file-formats.md#eo-cross-and-f2l)), and
-[Today](#the-window) counts both. Changing the box switches to the other
+[Today](#the-window) lists each on its own row. Changing the box switches to the other
 setting's cards and records, and drops the undo. A setting saved by an earlier
 version (with the method list) is read once: ZZ methods become EO on, CFOP
 methods EO off.

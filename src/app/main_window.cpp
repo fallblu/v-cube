@@ -395,8 +395,14 @@ MainWindow::MainWindow(AppSettings &settings, QString dataDir, QWidget *parent)
   connect(todayPage_, &TodayPage::learnSetRequested, this,
           &MainWindow::learnSet);
   connect(todayPage_, &TodayPage::practiceRequested, this,
-          [this, f2l](AppMode::Id mode) {
+          [this, f2l](AppMode::Id mode, bool eo) {
             if (setMode(mode)) {
+              // The row's store: F2L's EO setting switched to it first.
+              if (f2l->config().eo != eo) {
+                F2LConfig config = f2l->config();
+                config.eo = eo;
+                f2l->setConfig(config);
+              }
               f2l->showCards();
             }
           });

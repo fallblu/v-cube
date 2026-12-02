@@ -470,7 +470,7 @@ private slots:
   void f2lEoFromOldSetting();
   void algLabMoveSetFromOldSetting();
   void algLabEditedProfilesNoteWhenShown();
-  void todayCountsBothF2LStores();
+  void todayShowsEachF2LStore();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
   void eoCrossPhysicalUntimed();
@@ -1760,35 +1760,90 @@ void GuiTest::algLabEditedProfilesNoteWhenShown() {
   QSettings().remove("alglab/profilesNoteShown");
 }
 
-void GuiTest::todayCountsBothF2LStores() {
-  OPEN_PAGE(today, TodayPage, Today);
-  today->activate();
-  finishBackgroundWrites();
-  auto waiting = [this](const char *file, Edges edges) {
-    PracticeStore store(QDir(dataDir_).filePath(file));
-    store.load();
-    return practiceWaiting(pairCardPool(edges), store.data.cards, unixNow(),
-                           localDayStart(), localDayEnd(), settings_.srs);
-  };
-  const PracticeWaiting eo = waiting("f2l.json", Edges::Oriented);
-  const PracticeWaiting noEo = waiting("f2l-noeo.json", Edges::Any);
-  QTreeWidgetItem *row = nullptr;
-  for (QTreeWidget *tree : today->findChildren<QTreeWidget *>()) {
-    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
-      if (tree->topLevelItem(i)->text(0) == "F2L pairs") {
-        row = tree->topLevelItem(i);
+void GuiTest::todayShowsEachF2LStore() {
+  // A row for each F2L store, counted from that store alone; one with no
+  // card started has none, unless F2L is set to it.
+  QSettings().setValue("f2l/eo", true);
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  AppData data(dir.path());
+  data.load();
+  TodayPage fresh(settings_, data);
+  auto rowNamed = [&](const QString &name) -> QTreeWidgetItem * {
+    for (QTreeWidget *tree : fresh.findChildren<QTreeWidget *>()) {
+      for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+        if (tree->topLevelItem(i)->text(0) == name) {
+          return tree->topLevelItem(i);
+        }
       }
     }
-  }
-  QVERIFY(row);
+    return nullptr;
+  };
   auto cell = [](int n) { return n > 0 ? QString::number(n) : QString("-"); };
-  QCOMPARE(row->text(1), cell(eo.due + noEo.due));
-  QCOMPARE(row->text(2), cell(eo.newLeft + noEo.newLeft));
-  QCOMPARE(row->text(3),
-           cell(eo.total - eo.started + noEo.total - noEo.started));
-  QCOMPARE(row->text(4), cell(eo.learned + noEo.learned));
-  // Without EO has cases of its own, which EO's count alone doesn't have.
-  QVERIFY(row->text(3) != cell(eo.total - eo.started));
+  auto check = [&](QTreeWidgetItem *row, const PracticeStore &store,
+                   Edges edges) {
+    const PracticeWaiting w =
+        practiceWaiting(pairCardPool(edges), store.data.cards, unixNow(),
+                        localDayStart(), localDayEnd(), settings_.srs);
+    QCOMPARE(row->text(1), cell(w.due));
+    QCOMPARE(row->text(2), cell(w.newLeft));
+    QCOMPARE(row->text(3), cell(w.total - w.started));
+    QCOMPARE(row->text(4), cell(w.learned));
+  };
+  fresh.activate();
+  QVERIFY(rowNamed("ZZ F2L pairs"));
+  QVERIFY(!rowNamed("CFOP F2L pairs"));
+  QVERIFY(!rowNamed("F2L pairs"));
+  check(rowNamed("ZZ F2L pairs"), data.f2l, Edges::Oriented);
+
+  // A CFOP card started, a day ago: its own row, due, and ZZ's unchanged.
+  const std::string card = pairCardPool(Edges::Any).front();
+  review(data.f2lNoEo.data.cards[card].card, Grade::Good,
+         unixNow() - 2 * kSecondsPerDay, settings_.srs);
+  fresh.deactivate();
+  fresh.activate();
+  QTreeWidgetItem *zz = rowNamed("ZZ F2L pairs");
+  QTreeWidgetItem *cfop = rowNamed("CFOP F2L pairs");
+  QVERIFY(zz && cfop);
+  check(zz, data.f2l, Edges::Oriented);
+  check(cfop, data.f2lNoEo, Edges::Any);
+  QCOMPARE(zz->text(1), QString("-"));
+
+  // Each row opens F2L with its own EO setting, and Next up points at the
+  // CFOP cards due.
+  std::vector<std::pair<AppMode::Id, bool>> asked;
+  connect(&fresh, &TodayPage::practiceRequested, this,
+          [&](AppMode::Id mode, bool eo) { asked.emplace_back(mode, eo); });
+  auto *button = qobject_cast<QPushButton *>(
+      cfop->treeWidget()->itemWidget(cfop, 5)->findChild<QPushButton *>());
+  QVERIFY(button);
+  button->click();
+  button = qobject_cast<QPushButton *>(
+      zz->treeWidget()->itemWidget(zz, 5)->findChild<QPushButton *>());
+  QVERIFY(button);
+  button->click();
+  QCOMPARE(asked, (std::vector<std::pair<AppMode::Id, bool>>{
+                      {AppMode::F2L, false}, {AppMode::F2L, true}}));
+  for (QPushButton *b : fresh.findChildren<QPushButton *>()) {
+    if (b->objectName() == "todayNext") {
+      VERIFY_CONTAINS(b->accessibleDescription(), "CFOP F2L pairs");
+      b->click();
+    }
+  }
+  QCOMPARE(asked.size(), std::size_t{3});
+  QCOMPARE(asked.back(), std::pair(AppMode::F2L, false));
+
+  // In the window, the request switches F2L's EO setting first.
+  OPEN_PAGE(today, TodayPage, Today);
+  auto *f2l = page<F2LPage>();
+  QVERIFY(f2l->config().eo);
+  emit today->practiceRequested(AppMode::F2L, false);
+  QVERIFY(shownPage(*window_) == f2l);
+  QVERIFY(!f2l->config().eo);
+  QCOMPARE(f2l->tab(), Tab::Learn);
+  OPEN_PAGE(today2, TodayPage, Today);
+  emit today2->practiceRequested(AppMode::F2L, true);
+  QVERIFY(f2l->config().eo);
 }
 
 void GuiTest::eoCrossLearnAndTimed() {

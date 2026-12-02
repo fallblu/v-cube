@@ -20,6 +20,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <tuple>
 
 namespace vcube {
 
@@ -29,6 +30,8 @@ constexpr int kSetIdRole = Qt::UserRole;
 // A row of a practice mode's cards (F2L): the mode, else -1.
 // A practice mode's row keeps its mode here; a set's row has none.
 constexpr int kModeRole = Qt::UserRole + 1;
+// An F2L row's EO setting: its cards are of that store.
+constexpr int kEoRole = Qt::UserRole + 2;
 
 std::optional<AppMode::Id> rowMode(const QTreeWidgetItem *item) {
   const QVariant v = item->data(0, kModeRole);
@@ -203,13 +206,15 @@ void TodayPage::activated() {
 
 void TodayPage::open(QTreeWidgetItem *item) {
   if (item) {
-    open(item->data(0, kSetIdRole).toString(), rowMode(item));
+    open(item->data(0, kSetIdRole).toString(), rowMode(item),
+         item->data(0, kEoRole).toBool());
   }
 }
 
-void TodayPage::open(const QString &setId, std::optional<AppMode::Id> mode) {
+void TodayPage::open(const QString &setId, std::optional<AppMode::Id> mode,
+                     bool eo) {
   if (mode) {
-    emit practiceRequested(*mode);
+    emit practiceRequested(*mode, eo);
   } else {
     emit learnSetRequested(setId);
   }
@@ -317,6 +322,7 @@ void TodayPage::refresh() {
   struct Row {
     QString setId;
     std::optional<AppMode::Id> mode; // the practice mode's; none for a set
+    bool eo = false;                 // F2L's: the store with EO or without
     QString name;
     int due = 0, newLeft = 0, queued = 0, learned = 0;
     QString go; // what its button says
@@ -324,40 +330,43 @@ void TodayPage::refresh() {
   std::vector<Row> rows;
   for (const AlgSet &set : data_.library.sets()) {
     const SetWaiting &d = due[set.id];
-    rows.push_back({qs(set.id), std::nullopt, qs(set.name), d.due, d.newLeft,
-                    d.queued, d.learned,
+    rows.push_back({qs(set.id), std::nullopt, false, qs(set.name), d.due,
+                    d.newLeft, d.queued, d.learned,
                     d.due > 0                       ? tr("Review due")
                     : d.newLeft > 0 || d.queued > 0 ? tr("Learn new")
                                                     : tr("Open")});
     dueTotal += d.due;
   }
-  // F2L's cards come from both of its stores: with EO and without.
+  // F2L's cards, a row for each of its stores: with EO and without, each
+  // opened with its EO setting. A store with no card started has no row,
+  // unless it is the one F2L is set to, so that it isn't offered new cards
+  // of the method not in use.
   {
     static const std::vector<std::string> withEo =
         pairCardPool(Edges::Oriented);
     static const std::vector<std::string> withoutEo = pairCardPool(Edges::Any);
-    PracticeWaiting w;
-    for (const auto &[pool, store] : {std::pair{&withEo, &data_.f2l},
-                                      std::pair{&withoutEo, &data_.f2lNoEo}}) {
-      const PracticeWaiting one =
+    const bool eoNow = saved::practice("f2l", "eo", true).get().toBool();
+    for (const auto &[eo, pool, store] :
+         {std::tuple{true, &withEo, &data_.f2l},
+          std::tuple{false, &withoutEo, &data_.f2lNoEo}}) {
+      const PracticeWaiting w =
           practiceWaiting(*pool, store->data.cards, unixNow(), localDayStart(),
                           localDayEnd(), settings_.srs);
-      w.due += one.due;
-      w.newLeft += one.newLeft;
-      w.learned += one.learned;
-      w.started += one.started;
-      w.total += one.total;
+      if (w.started == 0 && eo != eoNow) {
+        continue;
+      }
+      rows.push_back({{},
+                      AppMode::F2L,
+                      eo,
+                      eo ? tr("ZZ F2L pairs") : tr("CFOP F2L pairs"),
+                      w.due,
+                      w.newLeft,
+                      w.total - w.started,
+                      w.learned,
+                      w.due > 0       ? tr("Review due")
+                      : w.newLeft > 0 ? tr("Learn new")
+                                      : tr("Open")});
     }
-    rows.push_back({{},
-                    AppMode::F2L,
-                    tr("F2L pairs"),
-                    w.due,
-                    w.newLeft,
-                    w.total - w.started,
-                    w.learned,
-                    w.due > 0       ? tr("Review due")
-                    : w.newLeft > 0 ? tr("Learn new")
-                                    : tr("Open")});
   }
   // What to do next: the practice mode with the most due, and the first
   // set or practice mode with new cases.
@@ -379,18 +388,21 @@ void TodayPage::refresh() {
     const QTreeWidgetItem *item = sets_->topLevelItem(i);
     const Row &r = rows[static_cast<std::size_t>(i)];
     same = rowMode(item) == r.mode &&
-           item->data(0, kSetIdRole).toString() == r.setId;
+           item->data(0, kSetIdRole).toString() == r.setId &&
+           item->data(0, kEoRole).toBool() == r.eo;
   }
   if (!same) {
     // The row picked stays picked.
     QString pickedSet;
     bool picked = false;
     std::optional<AppMode::Id> pickedMode;
+    bool pickedEo = false;
     if (QTreeWidgetItem *item = sets_->currentItem();
         item && item->isSelected()) {
       picked = true;
       pickedSet = item->data(0, kSetIdRole).toString();
       pickedMode = rowMode(item);
+      pickedEo = item->data(0, kEoRole).toBool();
     }
     const int rowH = rowHeight(this);
     sets_->clear();
@@ -399,6 +411,7 @@ void TodayPage::refresh() {
       item->setData(0, kSetIdRole, r.setId);
       if (r.mode) {
         item->setData(0, kModeRole, static_cast<int>(*r.mode));
+        item->setData(0, kEoRole, r.eo);
       }
       for (int c = 1; c < 5; ++c) {
         item->setTextAlignment(c, Qt::AlignRight | Qt::AlignVCenter);
@@ -408,9 +421,12 @@ void TodayPage::refresh() {
       auto *button = new QPushButton(sets_);
       button->setFocusPolicy(Qt::NoFocus);
       connect(button, &QPushButton::clicked, this,
-              [this, id = r.setId, mode = r.mode] { open(id, mode); });
+              [this, id = r.setId, mode = r.mode, eo = r.eo] {
+                open(id, mode, eo);
+              });
       sets_->setItemWidget(item, 5, spacedButton(button, sets_));
-      if (picked && pickedMode == r.mode && (r.mode || pickedSet == r.setId)) {
+      if (picked && pickedMode == r.mode &&
+          (r.mode ? pickedEo == r.eo : pickedSet == r.setId)) {
         sets_->setCurrentItem(item);
       }
     }
@@ -452,14 +468,15 @@ void TodayPage::refresh() {
     next_->setText(mostDue->due == 1
                        ? tr("Review 1 due card")
                        : tr("Review %1 due cards").arg(mostDue->due));
-    nextAction_ = [this, mode = mostDue->mode] { open({}, mode); };
+    nextAction_ = [this, mode = mostDue->mode, eo = mostDue->eo] {
+      open({}, mode, eo);
+    };
     note = tr("Due in %1.").arg(mostDue->name);
   } else if (firstNew != rows.end()) {
     next_->setText(firstNew->mode ? tr("Learn new cards")
                                   : tr("Learn new cases"));
-    nextAction_ = [this, id = firstNew->setId, mode = firstNew->mode] {
-      open(id, mode);
-    };
+    nextAction_ = [this, id = firstNew->setId, mode = firstNew->mode,
+                   eo = firstNew->eo] { open(id, mode, eo); };
     note = tr("Nothing is due. Next in line: %1.").arg(firstNew->name);
   } else {
     next_->setText(tr("Nothing due"));

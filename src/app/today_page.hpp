@@ -53,8 +53,8 @@ signals:
   // A set was double-clicked: learn it.
   void learnSetRequested(const QString &setId);
   // The cards of a practice mode (F2L) were asked for: its Learn
-  // tab, one unit at a time.
-  void practiceRequested(AppMode::Id mode);
+  // tab, one unit at a time, with the EO setting `eo` (F2L's store).
+  void practiceRequested(AppMode::Id mode, bool eo);
 
 protected:
   bool handleKey(QKeyEvent *e, bool press) override;
@@ -80,7 +80,8 @@ private:
   // Opens a row of the sets table: its set in Learn, or its practice
   // mode's cards.
   void open(QTreeWidgetItem *item);
-  void open(const QString &setId, std::optional<AppMode::Id> mode);
+  void open(const QString &setId, std::optional<AppMode::Id> mode,
+            bool eo = false);
   void reviewAll();
 };
 
