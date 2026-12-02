@@ -54,11 +54,6 @@ PairCase normalized(int corner, int edge) {
   return c;
 }
 
-template <typename T> const T &pickOne(const std::vector<T> &from, Rng &rng) {
-  std::uniform_int_distribution<std::size_t> d(0, from.size() - 1);
-  return from[d(rng)];
-}
-
 // The slots (besides its own) a case's pieces sit in, for `target`.
 std::vector<Slot> slotsNeeded(PairCase pc, Slot target) {
   std::vector<Slot> out;
@@ -210,9 +205,7 @@ PairMoves F2LConfig::moves() const {
   return m;
 }
 
-std::string_view f2lGroupId(const F2LConfig &c) {
-  return c.eo ? "zz" : "cfop";
-}
+std::string_view f2lGroupId(const F2LConfig &c) { return c.eo ? "zz" : "cfop"; }
 
 std::string_view f2lName(const F2LConfig &c) {
   return c.eo ? "ZZ F2L" : "CFOP F2L";
