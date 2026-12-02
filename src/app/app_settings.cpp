@@ -279,9 +279,17 @@ AppSettings AppSettings::load() {
     Keymap k = Keymap::fromStrings(q.value("input/keymap").toStringList(),
                                    &s.droppedKeyBindings);
     if (!k.bindings.empty()) {
-      s.keymap = Keymap::withNewDefaults(k);
+      s.keymap = k;
+      // The slice keys are added once, so that deleting one stays deleted;
+      // the result is written back now, with the marker.
+      if (!q.contains("input/sliceKeysAdded")) {
+        s.keymap = Keymap::withNewDefaults(k);
+        q.setValue("input/keymap", s.keymap.toStrings());
+      }
     }
   }
+  // A fresh install has the slice keys already.
+  q.setValue("input/sliceKeysAdded", true);
   s.neutrality = loadNeutrality(q);
   for (auto [key, steps] :
        {std::pair{"srs/learningSteps", &s.srs.learningSteps},

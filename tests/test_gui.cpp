@@ -3984,8 +3984,6 @@ void GuiTest::bareAltReachesTheMenuBar() {
   window_->setFocus();
 }
 
-// The key bindings as they are kept in the settings: lines that can't be
-// read, or bind a key the modes use, are left out and counted.
 // Y, T, X and . turn S, S', E and E'; a saved keymap gains the ones whose
 // key and move are both free, and keeps every binding it has.
 void GuiTest::sliceKeysAreDefaultAndAddedToSavedKeymaps() {
@@ -4019,12 +4017,32 @@ void GuiTest::sliceKeysAreDefaultAndAddedToSavedKeymaps() {
   // A key bound with Shift only still counts as bound.
   loaded = Keymap::withNewDefaults(Keymap::fromStrings({"Shift+X=R"}));
   QVERIFY(!loaded.lookup(Qt::Key_X, false));
-  QCOMPARE(loaded.bindings.size(), std::size_t{4});
+  QCOMPARE(loaded.bindings.size(), std::size_t{1 + 3});
 
   // Nothing to add to a full default keymap.
   QCOMPARE(Keymap::withNewDefaults(defaults), defaults);
+
+  // The slice keys are added to a saved keymap once: a deleted one stays
+  // deleted at the next load.
+  QSettings q;
+  q.remove("input/sliceKeysAdded");
+  q.setValue("input/keymap", QStringList{"I=R"});
+  Keymap first = AppSettings::load().keymap;
+  QCOMPARE(first.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QVERIFY(q.contains("input/sliceKeysAdded"));
+  first.bindings.erase(
+      std::remove_if(first.bindings.begin(), first.bindings.end(),
+                     [](const KeyBinding &b) { return b.key == Qt::Key_Y; }),
+      first.bindings.end());
+  q.setValue("input/keymap", first.toStrings());
+  QVERIFY(!AppSettings::load().keymap.lookup(Qt::Key_Y, false));
+  q.remove("input/sliceKeysAdded");
+  q.remove("input/keymap");
+  QVERIFY(AppSettings::load().keymap.lookup(Qt::Key_Y, false));
 }
 
+// The key bindings as they are kept in the settings: lines that can't be
+// read, or bind a key the modes use, are left out and counted.
 void GuiTest::keymapIsSavedAndReadBack() {
   const Keymap defaults = Keymap::defaultLayout();
   int dropped = -1;
