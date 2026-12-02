@@ -242,6 +242,7 @@ private:
   void newCaseFromAlg();
   void pasteAlgs();
   void addAlg();
+  void respellAlg(int row);
   void removeAlg(int row);
   void moveAlg(int row, int direction);
   void makeMain(int row);

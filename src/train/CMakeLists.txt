@@ -24,6 +24,7 @@ add_library(vcube_train STATIC
   practice.cpp
   practice_flow.cpp
   reduction.cpp
+  respell.cpp
   solve_review.cpp
   srs.cpp
   set_scramble.cpp

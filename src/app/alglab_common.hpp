@@ -4,6 +4,7 @@
 #include "io/library.hpp"
 #include "train/algset.hpp"
 #include "train/case_logic.hpp"
+#include "train/grips.hpp"
 #include "train/move_set.hpp"
 
 #include <QColor>
@@ -127,6 +128,12 @@ public:
   SortItem(const QString &text, std::optional<double> key);
   bool operator<(const QTableWidgetItem &other) const override;
 };
+
+// The alg as generated algs are spelled for the hands: in the frame whose
+// fingertricks cost least (respellForHands), with each half turn then
+// directed as that plan turns it (spellFromPlan). It solves what `alg`
+// solves; an alg someone typed is only ever offered this, never rewritten.
+Alg handSpelling(const Alg &alg, const GripModel &grips);
 
 // The grip profile that shows fingertricks: `chosen` (a profile's name)
 // when it is a grip profile, else the first grip profile; null if there

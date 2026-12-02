@@ -209,6 +209,7 @@ private:
   void addToSet(SetAlg how);
   void addToSession();
   void removeCandidates();
+  void respellCandidates();
   void clearTimes();
   void tableMenu(const QPoint &at);
 

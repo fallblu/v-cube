@@ -350,6 +350,11 @@ alg**). Each case is drawn, and set up in Learn and Drill, from the angle
 its main alg starts from: a leading `y`, `y'`, `y2` or U turn is done to
 the case.
 
+Right-click > **Respell for hands** puts the alg, written for the chosen
+grip profile, in the new-alg field: the same turns, some done as wide
+turns or after a rotation where that takes fewer regrips. The alg you
+typed stays as it is; add the new one or not.
+
 **Set properties…** (double-click a set, or Alt+Enter) has, with each
 option explained:
 
@@ -429,7 +434,10 @@ algs. Type an alg under the list to add it, or **Paste algs…**. **Add to
 session** puts the selected algs in the current test session, **Add to
 set** and **Make main alg** edit the set (Ctrl+Z takes them back),
 **Remove** forgets kept candidates and **Clear times…** forgets the
-selected algs' times. The list takes the keyboard too: the arrow keys
+selected algs' times. Right-click > **Respell for hands** adds each
+selected alg, written for the grip profile, as a new candidate beside it:
+the same turns, some done as wide turns or after a rotation where that
+takes fewer regrips. The algs you typed stay as they are. The list takes the keyboard too: the arrow keys
 select algs (Shift for several), Enter adds them to the session and
 Delete removes them.
 
@@ -444,6 +452,9 @@ alg of a move set that solves the case, shortest first.
   **Every length** goes on to the limit. **Up to** is the longest alg
   searched for and **at most** caps the number of algs. Lengths are in
   STM.
+- Algs found are written for the profile's grips (the two-handed grips
+  for a move profile): wide turns and rotations where they save regrips,
+  and each half turn the way it is turned. HTM, STM and QTM don't change.
 - AUF is allowed as the case allows it, and an alg never starts or ends
   with a U turn that would only be that AUF. Algs never turn a layer twice
   running.

@@ -461,6 +461,7 @@ private slots:
   void algLabTimesEachAlg();
   void algLabPictureFollowsSelection();
   void algLabSetKeepsOneOfEachEffect();
+  void respellForHandsOnlyProposes();
   void fingertrickGuidance();
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
@@ -4524,6 +4525,99 @@ void GuiTest::algLabSetKeepsOneOfEachEffect() {
   // Put back as it was, for the tests that follow.
   QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
   removeCandidates(lab, {turned, "R2' F2 U R2 U2 F' U F' R2 F U' F' U F2"});
+}
+
+// "Respell for hands" offers the respelled alg and leaves the one typed as
+// it was: a new candidate beside it in Alg Lab, the new-alg field in
+// Library.
+void GuiTest::respellForHandsOnlyProposes() {
+  const std::string typed = "x R' U R' D2 R U' R' D2 R2 x'";
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "Aa");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  QVERIFY(candidates && add);
+  auto keys = [&] {
+    std::vector<std::string> out;
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      out.push_back(
+          candidates->item(r, 0)->data(Qt::UserRole).toString().toStdString());
+    }
+    std::ranges::sort(out);
+    return out;
+  };
+  const std::vector<std::string> before = keys();
+  add->setText(qs(typed));
+  QMetaObject::invokeMethod(add, "returnPressed");
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    if (candidates->item(r, 0)->data(Qt::UserRole).toString() == qs(typed)) {
+      candidates->clearSelection();
+      candidates->selectRow(r);
+    }
+  }
+  QMenu menu;
+  lab->fillModeMenu(menu);
+  QAction *respell = nullptr;
+  for (QAction *a : menu.actions()) {
+    if (a->text() == "Respell for hands") {
+      respell = a;
+    }
+  }
+  QVERIFY(respell);
+  respell->trigger();
+  std::vector<std::string> added;
+  std::ranges::set_difference(keys(), before, std::back_inserter(added));
+  QCOMPARE(added.size(), std::size_t{2});
+  QVERIFY(std::ranges::find(added, typed) != added.end());
+  const std::string respelled = added[0] == typed ? added[1] : added[0];
+  QVERIFY(fitAlg(stateSolvedBy(parseAlgOrEmpty(typed)),
+                 parseAlgOrEmpty(respelled), PieceMask{}, Aufs::None));
+  removeCandidates(lab, {typed, respelled});
+
+  OPEN_PAGE(library, LibraryPage, Library);
+  const std::vector<std::string> saved = savedAlgs("pll", "Aa");
+  QVERIFY(library->setCaseAlgs("pll", "Aa", {typed}, "Set algs"));
+  library->selectCase("pll", "Aa");
+  auto *algs = library->findChild<AlgListWidget *>();
+  auto *field = lastChild<QLineEdit>(library, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("New alg");
+  });
+  QVERIFY(algs && field && algs->topLevelItemCount() == 1);
+  field->setText("R U R'");
+  bool chose = false;
+  QTimer pick;
+  connect(&pick, &QTimer::timeout, &pick, [&] {
+    auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    if (!popup) {
+      return;
+    }
+    pick.stop();
+    for (QAction *a : popup->actions()) {
+      if (a->text() == "Respell for hands") {
+        chose = true;
+        a->trigger();
+      }
+    }
+    popup->close();
+  });
+  pick.start(20);
+  emit algs->customContextMenuRequested(
+      algs->visualItemRect(algs->topLevelItem(0)).center());
+  QVERIFY(chose);
+  QCOMPARE(field->text().toStdString(), respelled);
+  QCOMPARE(savedAlgs("pll", "Aa"), std::vector<std::string>{typed});
+  QCOMPARE(algs->topLevelItem(0)->text(0), qs(typed));
+  // What the field held comes back with an undo.
+  field->undo();
+  QCOMPARE(field->text(), QString("R U R'"));
+
+  field->clear();
+  QVERIFY(library->setCaseAlgs("pll", "Aa", saved, "Set algs"));
+  window_->activateWindow(); // the menu took it
+  QVERIFY(QTest::qWaitForWindowActive(window_.get()));
 }
 
 // While the generator runs, what it finds is added to the table, which

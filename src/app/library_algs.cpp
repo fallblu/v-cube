@@ -403,10 +403,39 @@ void LibraryPage::showAlgMenu(const QPoint &pos) {
       emit algLabRequested(qs(editor_.setId), qs(currentCase()->id));
     }
   });
+  menu.addAction(tr("Respell for hands"), this,
+                 [this, row] { respellAlg(row); });
   menu.addSeparator();
   menu.addAction(tr("Remove"), QKeySequence(QKeySequence::Delete), this,
                  [this, row] { removeAlg(row); });
   menu.exec(algList_->viewport()->mapToGlobal(pos));
+}
+
+void LibraryPage::respellAlg(int row) {
+  const AlgCase *c = currentCase();
+  if (!c || row < 0 || static_cast<std::size_t>(row) >= c->algs.size()) {
+    return;
+  }
+  // Only proposed: the respelling goes in the new-alg field, to add or not.
+  const std::string &typed = c->algs[static_cast<std::size_t>(row)];
+  auto parsed = parseAlg(typed);
+  if (!parsed || parsed.alg.empty()) {
+    emit message(tr("Can't read \"%1\".").arg(qs(typed)));
+    return;
+  }
+  const ErgoProfile *g = labGuideProfile(lab_, scoreProfileName());
+  const GripModel grips = g ? *g->grips : standardGripModel();
+  std::string text = toString(handSpelling(parsed.alg, grips));
+  if (text == labAlgKey(typed)) {
+    emit message(
+        tr("\"%1\" is already spelled best for the hands.").arg(qs(typed)));
+    return;
+  }
+  // Over whatever the field held, as an edit that Ctrl+Z takes back.
+  newAlgEdit_->selectAll();
+  newAlgEdit_->insert(qs(text));
+  newAlgEdit_->setFocus();
+  emit message(tr("Respelled for the hands: press Enter to add it."));
 }
 
 void LibraryPage::addAlg() {

@@ -408,6 +408,44 @@ void AlgLabPage::removeCandidates() {
   }
 }
 
+void AlgLabPage::respellCandidates() {
+  if (!case_) {
+    return;
+  }
+  // Each respelling is a new candidate beside the alg it came from, which
+  // stays as it is.
+  const GripModel grips = profile().grips.value_or(standardGripModel());
+  int added = 0, same = 0, have = 0;
+  QString last;
+  for (const std::string &a : selectedAlgs()) {
+    auto parsed = parseAlg(a);
+    std::string text =
+        parsed ? toString(handSpelling(parsed.alg, grips)) : std::string();
+    if (text.empty() || text == a) {
+      ++same;
+    } else if (store_.addCandidate(
+                   case_->key, {text, CandidateSource::Generated, unixNow()})) {
+      ++added;
+      last = qs(text);
+    } else {
+      ++have;
+    }
+  }
+  if (added) {
+    saveStore();
+    fillTable();
+  }
+  if (added == 1 && same + have == 0) {
+    emit message(tr("Added %1, respelled for the hands.").arg(last));
+  } else {
+    emit message(tr("Added %1 respelled for the hands; %2 already spelled "
+                    "best, %3 there already.")
+                     .arg(counted(added, tr("alg"), tr("algs")))
+                     .arg(same)
+                     .arg(have));
+  }
+}
+
 void AlgLabPage::clearTimes() {
   auto algs = selectedAlgs();
   if (!case_ || algs.empty()) {
@@ -457,6 +495,7 @@ void AlgLabPage::fillModeMenu(QMenu &menu) {
     }
     QApplication::clipboard()->setText(lines.join("\n"));
   });
+  menu.addAction(tr("Respell for hands"), this, &AlgLabPage::respellCandidates);
   menu.addSeparator();
   menu.addAction(tr("Remove"), this, &AlgLabPage::removeCandidates);
   menu.addAction(tr("Clear times…"), this, &AlgLabPage::clearTimes);

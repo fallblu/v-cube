@@ -36,6 +36,7 @@ add_executable(vcube_tests
   test_solve_review.cpp
   test_families.cpp
   test_reduction.cpp
+  test_respell.cpp
   test_data_file.cpp
   test_today.cpp
   test_backup.cpp

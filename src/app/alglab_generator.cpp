@@ -52,8 +52,11 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
   job_ = job;
   updateGenControls();
   SearchOptions options = searchOptions();
-  // Generated algs are spelled as the chosen profile's grips turn their
-  // half turns (the standard grips for a profile that isn't a grip one).
+  // Generated algs are spelled for the chosen profile's grips (the
+  // standard grips for a profile that isn't a grip one): in the cheapest
+  // frame, with their half turns as its plan turns them. Respelling keeps
+  // the HTM, STM and QTM counts: a wide turn counts as the face turn it
+  // replaces, and those counts skip rotations.
   const GripModel grips = profile().grips.value_or(standardGripModel());
   QString moves = qs(options.moves.display());
   genStatus_->setText(tr("Starting…"));
@@ -74,7 +77,7 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
       SearchCallbacks cb;
       LabCaseKey k = c.key;
       cb.result = [this, job, k, grips](const SearchResult &r) {
-        std::string text = toString(spellFromPlan(parseAlgOrEmpty(r.text), grips));
+        std::string text = toString(handSpelling(r.alg, grips));
         QMetaObject::invokeMethod(
             this,
             [this, job, k, text] {
