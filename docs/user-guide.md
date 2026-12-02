@@ -453,8 +453,9 @@ alg of a move set that solves the case, shortest first.
   searched for and **at most** caps the number of algs. Lengths are in
   STM.
 - Algs found are written for the profile's grips (the two-handed grips
-  for a move profile): wide turns and rotations where they save regrips,
-  and each half turn the way it is turned. HTM, STM and QTM don't change.
+  for a move profile): wide turns where the move set has them and they
+  save regrips, and each half turn the way it is turned. They stay in the
+  move set, gain no rotations and keep their move counts.
 - AUF is allowed as the case allows it, and an alg never starts or ends
   with a U turn that would only be that AUF. Algs never turn a layer twice
   running.

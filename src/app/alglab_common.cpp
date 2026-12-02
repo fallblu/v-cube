@@ -5,7 +5,6 @@
 #include "app/colours.hpp"
 #include "app/cube_painter.hpp"
 #include "io/algset_json.hpp"
-#include "train/respell.hpp"
 
 #include <QSettings>
 #include <QTableWidget>
@@ -174,8 +173,9 @@ bool SortItem::operator<(const QTableWidgetItem &other) const {
   return QTableWidgetItem::operator<(other);
 }
 
-Alg handSpelling(const Alg &alg, const GripModel &grips) {
-  return spellFromPlan(respellForHands(alg, grips), grips);
+Alg handSpelling(const Alg &alg, const GripModel &grips,
+                 const RespellLimits &limits) {
+  return spellFromPlan(respellForHands(alg, grips, limits), grips);
 }
 
 const ErgoProfile *labGuideProfile(const AlgLabStore &store,

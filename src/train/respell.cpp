@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <span>
 #include <vector>
 
 namespace vcube {
@@ -164,14 +165,28 @@ constexpr std::array<Move, 9> kRotations = {
 } // namespace
 
 Alg respellForHands(const Alg &alg, const GripModel &model) {
+  return respellForHands(alg, model, RespellLimits{});
+}
+
+Alg respellForHands(const Alg &alg, const GripModel &model,
+                    const RespellLimits &limits) {
   if (alg.empty()) {
     return alg;
   }
+  // Rotations are limited where they are offered, not here.
+  auto allowed = [&limits](std::initializer_list<Move> moves) {
+    return !limits.moves || std::ranges::all_of(moves, [&](Move x) {
+      return isRotation(x.type) || limits.moves->contains({x}, false);
+    });
+  };
   std::vector<Partial> beam{{{}, kHome, GripCostDp(model)}};
   Frame orig = kHome; // the frame `alg` is written in
   for (Move m : alg) {
     std::vector<Partial> next;
     auto push = [&](const Partial &p, std::initializer_list<Move> moves) {
+      if (!allowed(moves)) {
+        return;
+      }
       Partial n = p;
       for (Move x : moves) {
         n.alg.push_back(x);
@@ -192,9 +207,10 @@ Alg respellForHands(const Alg &alg, const GripModel &model) {
     const int w = writtenTurns(m);
     for (const Partial &p : beam) {
       if (face < 0) {
-        // A slice keeps its turn; a rotation may be kept or left out.
+        // A slice keeps its turn; a rotation is kept, or left out when
+        // rotations may change.
         push(p, {rename(m, orig, p.frame)});
-        if (isRotation(m.type)) {
+        if (isRotation(m.type) && limits.rotations) {
           push(p, {});
         }
         continue;
@@ -206,7 +222,8 @@ Alg respellForHands(const Alg &alg, const GripModel &model) {
           written(static_cast<T>(static_cast<int>(T::Uw) + opposite(q)), w);
       push(p, {isFaceTurn(m.type) ? faceTurn : wideTurn});
       push(p, {isFaceTurn(m.type) ? wideTurn : faceTurn});
-      for (Move r : kRotations) {
+      for (Move r : limits.rotations ? std::span<const Move>(kRotations)
+                                     : std::span<const Move>()) {
         Frame f = p.frame;
         turnFrame(f, r);
         push(p, {r, written(static_cast<T>(placeOf(f, face)), w)});
@@ -220,6 +237,9 @@ Alg respellForHands(const Alg &alg, const GripModel &model) {
       next.erase(next.begin() + kBeam, next.end());
     }
     beam = std::move(next);
+  }
+  if (beam.empty()) {
+    return alg; // nothing within the limits
   }
   // Scored the same way as `alg` is, to compare like with like.
   const Alg &best = beam.front().alg;

@@ -1,9 +1,11 @@
 #include "train/case_logic.hpp"
 #include "train/grips.hpp"
+#include "train/move_set.hpp"
 #include "train/respell.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string>
 
 using namespace vcube;
@@ -79,4 +81,39 @@ TEST_CASE("respelling makes a costly alg cheaper", "[respell]") {
   Alg alg = parseAlgOrEmpty("x R2 F R F' R U2 r' U r U2 x'");
   Alg out = respellForHands(alg, m);
   CHECK(gripCost(out, m) < gripCost(alg, m));
+}
+
+TEST_CASE("respelling within a move set keeps to it and its counts",
+          "[respell]") {
+  GripModel m = standardGripModel();
+  const MoveSet ru = *MoveSet::parse("R, U");
+  const RespellLimits limits{&ru, false};
+  for (const char *text :
+       {"R U R' U R U2 R'", "R U2 R2 U' R2 U' R2 U2 R",
+        "R2 U R U R' U' R' U' R' U R'", "R U' R U R U R U' R' U' R2",
+        "R' U' R U' R' U2 R"}) {
+    CAPTURE(text);
+    Alg alg = parseAlgOrEmpty(text);
+    Alg out = respellForHands(alg, m, limits);
+    CAPTURE(toString(out));
+    CHECK(ru.contains(out, false));
+    CHECK(moveCounts(out).htm == moveCounts(alg).htm);
+    CHECK(moveCounts(out).etm == moveCounts(alg).etm);
+    CHECK(gripCost(out, m) <= gripCost(alg, m));
+    auto fit = fitAlg(stateSolvedBy(alg), out, PieceMask{}, Aufs::None);
+    REQUIRE(fit);
+    CHECK(fit->before == 0);
+    CHECK(fit->after == 0);
+  }
+  // Unlimited, some leave <R, U> and the A perm loses its rotations.
+  CHECK_FALSE(ru.contains(
+      respellForHands(parseAlgOrEmpty("R U2 R2 U' R2 U' R2 U2 R"), m), false));
+  Alg aPerm = parseAlgOrEmpty("x R' U R' D2 R U' R' D2 R2 x'");
+  CHECK(respellForHands(aPerm, m) != aPerm);
+  const MoveSet faces = MoveSet::allFaces();
+  Alg kept = respellForHands(aPerm, m, {&faces, false});
+  CHECK(std::ranges::count_if(kept,
+                              [](Move x) { return isRotation(x.type); }) == 2);
+  CHECK(faces.contains(kept, true));
+  CHECK(moveCounts(kept).etm == moveCounts(aPerm).etm);
 }

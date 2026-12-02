@@ -2,6 +2,8 @@
 #include "app/alglab_private.hpp"
 #include "app/ui_text.hpp"
 
+#include <QThreadPool>
+
 namespace vcube {
 
 // --- generator --------------------------------------------------------------
@@ -54,9 +56,8 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
   SearchOptions options = searchOptions();
   // Generated algs are spelled for the chosen profile's grips (the
   // standard grips for a profile that isn't a grip one): in the cheapest
-  // frame, with their half turns as its plan turns them. Respelling keeps
-  // the HTM, STM and QTM counts: a wide turn counts as the face turn it
-  // replaces, and those counts skip rotations.
+  // frame the move set allows, without rotations, with their half turns as
+  // its plan turns them. So they keep to the move set and every move count.
   const GripModel grips = profile().grips.value_or(standardGripModel());
   QString moves = qs(options.moves.display());
   genStatus_->setText(tr("Starting…"));
@@ -64,6 +65,12 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
     int done = 0;
     int unsolvable = 0;
     QString last;
+    // Respelling takes milliseconds an alg, so it is done here, one alg at
+    // a time in the order found, and not in the search's result callback,
+    // which holds up every search thread that finds an alg meanwhile.
+    QThreadPool spelling;
+    spelling.setMaxThreadCount(1);
+    const MoveSet set = options.moves;
     for (const ResolvedCase &c : cases) {
       if (job->stop) {
         break;
@@ -76,27 +83,34 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
               : QString();
       SearchCallbacks cb;
       LabCaseKey k = c.key;
-      cb.result = [this, job, k, grips](const SearchResult &r) {
-        std::string text = toString(handSpelling(r.alg, grips));
-        QMetaObject::invokeMethod(
-            this,
-            [this, job, k, text] {
-              if (std::ranges::find(job->dropped, k) != job->dropped.end()) {
-                return;
-              }
-              if (store_.addCandidate(
-                      k, {text, CandidateSource::Generated, unixNow()})) {
-                ++job->found;
-                job->dirty = true;
-                if (!saveTimer_.isActive()) {
-                  saveTimer_.start();
+      cb.result = [this, job, k, &grips, &set,
+                   &spelling](const SearchResult &r) {
+        spelling.start([this, job, k, &grips, &set, alg = r.alg] {
+          if (job->stop) {
+            return;
+          }
+          std::string text =
+              toString(handSpelling(alg, grips, RespellLimits{&set, false}));
+          QMetaObject::invokeMethod(
+              this,
+              [this, job, k, text] {
+                if (std::ranges::find(job->dropped, k) != job->dropped.end()) {
+                  return;
                 }
-                if (case_ && case_->key == k && !refreshTimer_.isActive()) {
-                  refreshTimer_.start();
+                if (store_.addCandidate(
+                        k, {text, CandidateSource::Generated, unixNow()})) {
+                  ++job->found;
+                  job->dirty = true;
+                  if (!saveTimer_.isActive()) {
+                    saveTimer_.start();
+                  }
+                  if (case_ && case_->key == k && !refreshTimer_.isActive()) {
+                    refreshTimer_.start();
+                  }
                 }
-              }
-            },
-            Qt::QueuedConnection);
+              },
+              Qt::QueuedConnection);
+        });
       };
       cb.progress = [this, prefix](const std::string &m) {
         QString text = prefix + qs(m);
@@ -124,6 +138,7 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
                                                      : QString());
       }
     }
+    spelling.waitForDone(); // what was found is added before the summary
     QString summary =
         cases.size() > 1
             ? tr("Searched %1 of %2 cases with %3.%4")
