@@ -120,11 +120,20 @@ AppData::LoadReport AppData::load() {
   // EO-off file, which is saved first so that an interruption between the
   // saves duplicates nothing that splitF2LByEo() doesn't undo, and loses
   // nothing. (A file that couldn't be read was set aside, or isn't saved
-  // over.)
+  // over.) If the EO-off file can't be saved, both are left as they were,
+  // to be split at the next start.
   const PracticeData eoBefore = f2l.data, noEoBefore = f2lNoEo.data;
   splitF2LByEo(f2l.data, f2lNoEo.data);
   if (f2lNoEo.data != noEoBefore) {
-    f2lNoEo.save();
+    QString error;
+    if (!f2lNoEo.save(&error)) {
+      report.warnings << tr("Could not save f2l-noeo.json (%1), so CFOP's F2L "
+                            "history stays in f2l.json for now.")
+                             .arg(error);
+      f2l.data = eoBefore;
+      f2lNoEo.data = noEoBefore;
+      return report;
+    }
   }
   if (f2l.data != eoBefore) {
     f2l.save();

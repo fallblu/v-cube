@@ -77,6 +77,26 @@ TEST_CASE("an unreadable EO-off F2L file loses nothing in the split") {
   CHECK(!readText(dir.filePath("f2l.json")).contains("cfop"));
 }
 
+TEST_CASE("a failed save of the EO-off F2L file keeps CFOP's history") {
+  // f2l-noeo.json is from a newer version, so it isn't saved over: the
+  // CFOP tries stay in f2l.json.
+  QTemporaryDir dir;
+  REQUIRE(dir.isValid());
+  writeText(dir.filePath("f2l.json"),
+            R"({"format": "v-cube.practice", "version": 1, "cards": {},
+                "learn": {}, "notes": {},
+                "timed": {"virtual/cfop": [{"timestamp": 7, "ms": 9000}]}})");
+  const QByteArray newer = R"({"format": "v-cube.practice", "version": 99})";
+  writeText(dir.filePath("f2l-noeo.json"), newer);
+  AppData data(dir.path());
+  const AppData::LoadReport report = data.load();
+  CHECK(readText(dir.filePath("f2l-noeo.json")) == newer);
+  CHECK(readText(dir.filePath("f2l.json")).contains("virtual/cfop"));
+  CHECK(data.f2l.data.timed.contains("virtual/cfop")); // a later save too
+  REQUIRE(report.warnings.size() == 2);
+  CHECK(report.warnings.back().contains("f2l-noeo.json"));
+}
+
 TEST_CASE("the app data backs up the files before it reads them") {
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
