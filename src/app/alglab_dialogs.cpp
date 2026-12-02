@@ -652,7 +652,7 @@ void LabCaseDialog::validate() {
     ll.lastLayer(Free::PermAndOri, Free::PermAndOri);
     r.spec.view =
         withinMask(r.state, ll) ? DiagramView::TopLayer : DiagramView::Iso3D;
-    diagram_->setPixmap(labDiagram(r, settings_, scaledToText(kLargeDiagram),
+    diagram_->setPixmap(labDiagram(r, r.state, settings_, scaledToText(kLargeDiagram),
                                    devicePixelRatioF()));
   } else {
     diagram_->clear();

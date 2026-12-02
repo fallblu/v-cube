@@ -282,6 +282,28 @@ QTableWidget *candidateTable(const QWidget *lab) {
   });
 }
 
+// Removes the candidates `algs` from Alg Lab's table (the set's algs stay).
+void removeCandidates(const QWidget *lab, const std::vector<std::string> &algs) {
+  QTableWidget *candidates = candidateTable(lab);
+  auto *remove = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Remove"; });
+  if (!candidates || !remove) {
+    return;
+  }
+  candidates->clearSelection();
+  for (int r = 0; r < candidates->rowCount(); ++r) {
+    for (const std::string &alg : algs) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        candidates->selectionModel()->select(
+            candidates->model()->index(r, 0),
+            QItemSelectionModel::Select | QItemSelectionModel::Rows);
+      }
+    }
+  }
+  remove->click();
+}
+
 // Closes every modal dialog or message box that comes up while it lives,
 // keeping what each said, so that none can block the test.
 class ModalWatcher : public QObject {
@@ -436,6 +458,7 @@ private slots:
   void pastedAlgGoesToTheNamesakeChosen();
   void aPasteOfTooManyAlgsIsTurnedDown();
   void algLabTimesEachAlg();
+  void algLabPictureFollowsSelection();
   void fingertrickGuidance();
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
@@ -4364,6 +4387,72 @@ void GuiTest::algLabFilterKeepsTheCaseShown() {
   QCOMPARE(candidates->item(0, 0)->data(Qt::UserRole).toString(),
            qs(labAlgKey(h)));
   QVERIFY(!candidates->item(0, 0)->data(Qt::UserRole + 7).isValid());
+}
+
+// Alg Lab's picture is the case as the selected alg sees it: that alg is
+// shown as typed, the others with the AUF they need from there.
+void GuiTest::algLabPictureFollowsSelection() {
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "Ua");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  QVERIFY(candidates);
+  const std::string first = "R U R' U R' U' R2 U' R' U R' U R";
+  const std::string second = "R U' R U R U R U' R' U' R2";
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  QVERIFY(add);
+  for (const std::string &alg : {first, second}) {
+    add->setText(qs(alg));
+    QMetaObject::invokeMethod(add, "returnPressed");
+  }
+  QVERIFY(candidates->rowCount() >= 2);
+  auto rowOf = [&](const std::string &alg) {
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        return r;
+      }
+    }
+    return -1;
+  };
+  AlgLibrary lib(QDir(dataDir_).filePath("algsets"), ":/algsets");
+  lib.load();
+  const AlgSet *set = lib.find("pll");
+  QVERIFY(set);
+  const AlgCase *c = set->findCase("Ua");
+  const CaseGroup *g = set->groupOf("Ua");
+  QVERIFY(c && g);
+  const StepSpec &spec = set->specFor(*g);
+  auto expected = [&](const std::string &alg) {
+    auto view = algView(c->state, alg, spec.free, aufsOf(*set));
+    return view ? maskedFacelets(view->state, spec.mask, spec.free)
+                : FaceletCube{};
+  };
+  QVERIFY(rowOf(first) >= 0 && rowOf(second) >= 0);
+  // The rows may move as their texts change: look each up again.
+  auto text = [&](const std::string &alg) {
+    return candidates->item(rowOf(alg), 0)->text();
+  };
+
+  candidates->selectRow(rowOf(first));
+  QVERIFY(lab->pictureShown() == expected(first));
+  QVERIFY(!text(first).contains("(U"));
+  const FaceletCube pictureOne = lab->pictureShown();
+
+  candidates->selectRow(rowOf(second));
+  QVERIFY(lab->pictureShown() == expected(second));
+  QVERIFY(lab->pictureShown() != pictureOne);
+  QVERIFY(!text(second).contains("(U"));
+  QVERIFY(text(first).contains("(U"));
+  QVERIFY(text(first).contains(qs(first)));
+
+  candidates->selectRow(rowOf(first));
+  QVERIFY(lab->pictureShown() == pictureOne);
+  QVERIFY(!text(first).contains("(U"));
+  QVERIFY(text(second).contains("(U"));
+  removeCandidates(lab, {first, second}); // for the tests that follow
 }
 
 // While the generator runs, what it finds is added to the table, which

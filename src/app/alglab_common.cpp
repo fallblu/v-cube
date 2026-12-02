@@ -55,21 +55,41 @@ std::optional<ResolvedCase> resolveLabCase(const AlgLibrary &library,
   return r;
 }
 
-QPixmap labDiagram(const ResolvedCase &c, const AppSettings &settings, int size,
-                   qreal dpr) {
+QPixmap labDiagram(const ResolvedCase &c, const CubieCube &shown,
+                   const AppSettings &settings, int size, qreal dpr) {
   CubeLook look;
   look.scheme = settings.scheme;
   look.map = colourMapOf(kWcaHold);
   return cube_painter::diagram(
-      maskedFacelets(c.state, c.spec.mask, c.spec.free), c.spec.view, size,
-      look, dpr);
+      maskedFacelets(shown, c.spec.mask, c.spec.free), c.spec.view, size, look,
+      dpr);
+}
+
+FollowedAlg followedAlg(const ResolvedCase &c, const std::string &selected) {
+  std::vector<std::string> tries;
+  if (!selected.empty()) {
+    tries.push_back(selected);
+  }
+  if (!c.setAlgs.empty()) {
+    tries.push_back(labAlgKey(c.setAlgs.front()));
+  }
+  for (const std::string &alg : tries) {
+    if (auto view = algView(c.state, alg, c.free, aufsOf(c))) {
+      return {alg, view->state, view};
+    }
+  }
+  return {{}, c.state, std::nullopt};
 }
 
 const CandidateFacts &CandidateCache::of(const ResolvedCase &c,
-                                         const std::string &alg) {
+                                         const std::string &alg,
+                                         const FollowedAlg &follow) {
   if (c.state != state_ || c.free != free_ || c.aufBefore != aufBefore_ ||
-      c.aufAfter != aufAfter_) {
+      c.aufAfter != aufAfter_ || follow.key != followKey_ ||
+      follow.state != picture_) {
     facts_.clear();
+    followKey_ = follow.key;
+    picture_ = follow.state;
     state_ = c.state;
     free_ = c.free;
     aufBefore_ = c.aufBefore;
@@ -89,7 +109,11 @@ const CandidateFacts &CandidateCache::of(const ResolvedCase &c,
     f.fit = fitAlg(c.state, f.moves, c.free, aufsOf(c));
   }
   if (f.fit) {
-    f.shown = qs(withAufs(f.key, *f.fit));
+    // From the picture: none for the alg it follows, the rest as it needs.
+    auto fromPicture = f.key == follow.key
+                           ? std::optional<AufFit>(AufFit{})
+                           : fitAlg(follow.state, f.moves, c.free, aufsOf(c));
+    f.shown = fromPicture ? qs(withAufs(f.key, *fromPicture)) : qs(f.key);
   } else {
     AlgCheck check = checkAlg(c.state, f.key, c.free, aufsOf(c));
     f.shown = qs(f.key) + "   (" + qs(describeCheck(check)) + ")";
@@ -99,11 +123,12 @@ const CandidateFacts &CandidateCache::of(const ResolvedCase &c,
 
 std::vector<CandidateRow> candidateRows(const ResolvedCase &c,
                                         const AlgLabStore &store,
-                                        CandidateCache &cache) {
+                                        CandidateCache &cache,
+                                        const FollowedAlg &follow) {
   std::vector<CandidateRow> rows;
   std::unordered_map<std::string, std::size_t> listed; // by key
   auto add = [&](const std::string &alg, CandidateSource source, bool inSet) {
-    const CandidateFacts &f = cache.of(c, alg);
+    const CandidateFacts &f = cache.of(c, alg, follow);
     auto [at, isNew] = listed.try_emplace(f.key, rows.size());
     if (!isNew) {
       rows[at->second].inSet = rows[at->second].inSet || inSet;

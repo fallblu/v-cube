@@ -503,7 +503,7 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
   connect(table_, &QWidget::customContextMenuRequested, this,
           &AlgLabPage::tableMenu);
   connect(table_, &QTableWidget::itemSelectionChanged, this,
-          &AlgLabPage::updateGrips);
+          &AlgLabPage::selectionChanged);
   connect(runButton_, &QPushButton::clicked, this, [this] {
     if (case_) {
       runSearch({*case_});
@@ -795,8 +795,6 @@ void AlgLabPage::showCase(const std::optional<LabCaseKey> &k) {
     updateGenControls();
     return;
   }
-  diagram_->setPixmap(
-      labDiagram(*case_, settings_, diagramSize(), devicePixelRatioF()));
   QString free = qs(freeToString(case_->free));
   QStringList aufs;
   if (case_->aufBefore) {
@@ -812,7 +810,7 @@ void AlgLabPage::showCase(const std::optional<LabCaseKey> &k) {
                free.isEmpty() ? QString()
                               : tr(" apart from %1").arg(free.toHtmlEscaped()),
                aufs.isEmpty() ? tr("none") : aufs.join(tr(" and "))));
-  fillTable();
+  fillTable(); // which turns the picture to the alg it follows
   updateGenControls();
 }
 

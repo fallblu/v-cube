@@ -42,9 +42,22 @@ std::optional<ResolvedCase> resolveLabCase(const AlgLibrary &library,
                                            const LabCaseKey &key);
 
 // The case's diagram, as its set draws it (a lab case from above when only
-// the last layer is unsolved, else in 3D).
-QPixmap labDiagram(const ResolvedCase &c, const AppSettings &settings, int size,
-                   qreal dpr);
+// the last layer is unsolved, else in 3D), of the state `shown` (the case
+// itself, or as an alg sees it).
+QPixmap labDiagram(const ResolvedCase &c, const CubieCube &shown,
+                   const AppSettings &settings, int size, qreal dpr);
+
+// The alg the picture follows: the case as it looks from where the alg
+// starts. An alg without a key (a case with no alg that solves it) leaves
+// the case as it is.
+struct FollowedAlg {
+  std::string key;             // labAlgKey() form, or empty
+  CubieCube state;             // the picture's state
+  std::optional<AlgView> view; // the alg as typed, with what the picture did
+};
+// Follows `selected` (a labAlgKey() form) when it solves the case, else
+// the case's main alg when that does, else neither.
+FollowedAlg followedAlg(const ResolvedCase &c, const std::string &selected);
 
 // What a candidate's row shows that only its moves and its case decide.
 struct CandidateFacts {
@@ -53,7 +66,10 @@ struct CandidateFacts {
   MoveCounts counts;
   bool rotations = false;
   std::optional<AufFit> fit; // when it solves the case
-  QString shown;             // the alg with its AUFs, or why it fails
+  // The alg as the picture sees it: as typed for the alg the picture
+  // follows, else with the AUFs it needs from there ("(U2) R U R'"), or why
+  // it fails.
+  QString shown;
 };
 
 // The facts of the algs of one case, kept from one fill of the table to
@@ -63,10 +79,14 @@ struct CandidateFacts {
 class CandidateCache {
 public:
   // `alg` as it is written in the set or kept as a candidate.
-  const CandidateFacts &of(const ResolvedCase &c, const std::string &alg);
+  // `follow`: the alg the picture follows (see followedAlg()).
+  const CandidateFacts &of(const ResolvedCase &c, const std::string &alg,
+                           const FollowedAlg &follow);
 
 private:
   CubieCube state_;
+  CubieCube picture_;
+  std::string followKey_;
   PieceMask free_;
   bool aufBefore_ = true;
   bool aufAfter_ = true;
@@ -82,7 +102,8 @@ struct CandidateRow : CandidateFacts {
 // The set's algs, then the kept candidates the set doesn't have.
 std::vector<CandidateRow> candidateRows(const ResolvedCase &c,
                                         const AlgLabStore &store,
-                                        CandidateCache &cache);
+                                        CandidateCache &cache,
+                                        const FollowedAlg &follow);
 
 // A table cell that sorts by a number (missing values last) rather than
 // its text.

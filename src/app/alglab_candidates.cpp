@@ -34,7 +34,10 @@ void AlgLabPage::fillTable(bool resize) {
   QSignalBlocker blockSelection(table_);
   struct UpdateAfter {
     AlgLabPage *page;
-    ~UpdateAfter() { page->updateGrips(); }
+    ~UpdateAfter() {
+      page->refreshFollow();
+      page->updateGrips();
+    }
   } updateAfter{this};
   table_->setSortingEnabled(false);
   table_->setRowCount(0);
@@ -46,8 +49,9 @@ void AlgLabPage::fillTable(bool resize) {
     }
     return;
   }
+  follow_ = followFor(selected.toStdString());
   const std::vector<CandidateRow> rows =
-      candidateRows(*case_, store_, candidateCache_);
+      candidateRows(*case_, store_, candidateCache_, follow_);
   TableFill fill;
   addTableRows(rows, 0, fill, &selected);
   tableCase_ = case_->key;
@@ -74,7 +78,7 @@ void AlgLabPage::appendToTable() {
     return;
   }
   const std::vector<CandidateRow> rows =
-      candidateRows(*case_, store_, candidateCache_);
+      candidateRows(*case_, store_, candidateCache_, follow_);
   if (rows.size() < tableRows_) {
     fillTable(false); // something went: not only added
     return;
@@ -103,7 +107,7 @@ void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
   const std::string mainAlg =
       case_->setAlgs.empty()
           ? std::string()
-          : candidateCache_.of(*case_, case_->setAlgs.front()).key;
+          : labAlgKey(case_->setAlgs.front());
   const LabAttemptGroups attempts(store_.attempts(), case_->key);
   const ErgoProfile &prof = profile();
   CubeKind cube =
@@ -169,6 +173,57 @@ void AlgLabPage::addTableRows(const std::vector<CandidateRow> &rows,
     }
   }
   table_->setRowCount(fill.shown);
+}
+
+std::string AlgLabPage::currentAlg() const {
+  QTableWidgetItem *it = table_->currentItem();
+  if (!it || !it->isSelected() || !table_->item(it->row(), ColAlg)) {
+    return {};
+  }
+  return table_->item(it->row(), ColAlg)
+      ->data(Qt::UserRole)
+      .toString()
+      .toStdString();
+}
+
+FollowedAlg AlgLabPage::followFor(const std::string &selected) const {
+  return followedAlg(*case_, selected);
+}
+
+void AlgLabPage::selectionChanged() {
+  refreshFollow();
+  updateGrips();
+}
+
+void AlgLabPage::refreshFollow() {
+  if (!case_) {
+    diagram_->clear();
+    pictureShown_ = {};
+    return;
+  }
+  FollowedAlg now = followFor(currentAlg());
+  const bool changed = now.key != follow_.key || now.state != follow_.state;
+  follow_ = std::move(now);
+  pictureShown_ = maskedFacelets(follow_.state, case_->spec.mask,
+                                 case_->spec.free);
+  diagram_->setPixmap(labDiagram(*case_, follow_.state, settings_,
+                                 diagram_->width(), devicePixelRatioF()));
+  if (!changed) {
+    return;
+  }
+  // Each alg as the picture now sees it.
+  const bool sorting = table_->isSortingEnabled();
+  table_->setSortingEnabled(false);
+  QSignalBlocker blockSelection(table_);
+  for (int row = 0; row < table_->rowCount(); ++row) {
+    QTableWidgetItem *item = table_->item(row, ColAlg);
+    if (!item) {
+      continue;
+    }
+    const std::string key = item->data(Qt::UserRole).toString().toStdString();
+    item->setText(candidateCache_.of(*case_, key, follow_).shown);
+  }
+  table_->setSortingEnabled(sorting);
 }
 
 void AlgLabPage::updateGrips() {

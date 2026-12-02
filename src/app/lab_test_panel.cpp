@@ -3,6 +3,7 @@
 #include "app/session_panel.hpp"
 #include "app/train_keys.hpp"
 
+#include "app/alg_html.hpp"
 #include "app/app_settings.hpp"
 #include "app/colours.hpp"
 #include "app/cube_painter.hpp"
@@ -138,6 +139,7 @@ LabTestPanel::LabTestPanel(AppSettings &settings, AlgLibrary &library,
   algLabel_->setAlignment(Qt::AlignCenter);
   algLabel_->setWordWrap(true);
   setTextRole(algLabel_, TextRole::Title, true);
+  algLabel_->setTextFormat(Qt::RichText);
   algLabel_->setTextInteractionFlags(Qt::NoTextInteraction);
   diagram_ = new QLabel(top);
   diagram_->setAlignment(Qt::AlignCenter);
@@ -711,6 +713,8 @@ void LabTestPanel::setUp(std::size_t entry) {
                        s.randomAuf ? LabAuf::Random : LabAuf::Done, rng_);
   auto view = algView(c->state, e.alg, c->free, aufsOf(*c));
   cur.shownAlg = qs(view ? view->rest : e.alg);
+  // As typed, what the picture already did greyed.
+  cur.shownHtml = view ? algHtml(*view) : qs(e.alg).toHtmlEscaped();
   current_ = std::move(cur);
   flow_.setPhase(Phase::Ready);
   lastAttempt_.reset();
@@ -741,15 +745,13 @@ void LabTestPanel::showCurrent() {
     return;
   }
   caseLabel_->setText(current_->c.name + "  ·  " + current_->c.where);
-  QString alg = current_->shownAlg;
+  QString alg = current_->shownHtml;
   if (session().randomAuf && current_->c.aufBefore) {
     alg = tr("(AUF) %1").arg(alg);
   }
   algLabel_->setText(alg);
-  ResolvedCase shown = current_->c;
-  shown.state = current_->setup;
-  diagram_->setPixmap(
-      labDiagram(shown, settings_, diagramSize(), devicePixelRatioF()));
+  diagram_->setPixmap(labDiagram(current_->c, current_->setup, settings_,
+                                 diagramSize(), devicePixelRatioF()));
   scrambleLabel_->setText(current_->scramble.isEmpty() ? tr("Scrambling…")
                                                        : current_->scramble);
 }
