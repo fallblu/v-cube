@@ -362,12 +362,32 @@ TEST_CASE("the Alg Lab file keeps everything", "[alglab][io]") {
   CHECK(again.newCaseId() == "2");
 }
 
-TEST_CASE("saved built-in profiles are upgraded when an older file loads") {
+TEST_CASE("saved built-in profiles are upgraded when an older file loads",
+          "[alglab][io]") {
   const ErgoProfile &grip = builtinErgoProfiles().front();
   const ErgoProfile &oldGrip = previousBuiltinErgoProfiles().front();
   REQUIRE(oldGrip.name == grip.name);
   REQUIRE(oldGrip != grip);
-  CHECK(previousBuiltinErgoProfiles().size() == builtinErgoProfiles().size());
+  REQUIRE(previousBuiltinErgoProfiles().size() == 3);
+  // The frozen move profiles, as written on main (spot values).
+  const ErgoProfile &rh = previousBuiltinErgoProfiles()[1];
+  CHECK(rh.name == "Right-handed 2H");
+  CHECK(rh.moves.at("U") == 1.0);
+  CHECK(rh.moves.at("S") == 2.6);
+  CHECK(rh.moves.at("E'") == 2.6);
+  CHECK(rh.moves.at("M") == 1.6);
+  CHECK(rh.moves.at("M'") == 1.4);
+  CHECK(rh.moves.at("l2") == 2.3);
+  CHECK(rh.otherMove == 2.5);
+  CHECK(rh.axisChange == 0.15);
+  CHECK(rh.rules.size() == 8);
+  const ErgoProfile &oh = previousBuiltinErgoProfiles()[2];
+  CHECK(oh.name == "One-handed (right)");
+  CHECK(oh.moves.at("L") == 4.0);
+  CHECK(oh.moves.at("S2") == 5.5);
+  CHECK(oh.otherMove == 3.5);
+  CHECK(oh.axisChange == 0.3);
+  CHECK(oh.rules.size() == 2);
 
   auto fileWith = [](const std::vector<ErgoProfile> &ps, int version) {
     AlgLabData d;
