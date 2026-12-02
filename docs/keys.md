@@ -210,7 +210,7 @@ EO Cross and F2L share their keys. EO Cross has the Inspection, Untimed and Time
 | Inspection, planning or blind | Esc | the same state again, the clock too; not recorded |
 | solving | turning keys | any turn; the solve ends by itself when it is done |
 | solving | Shift+Space | give up (Backspace instead, if Settings > Drill says so) |
-| solving | Esc | start again |
+| solving | Esc | start again (not on a physical cube) |
 | Untimed, physical, solving | Space | the step is done: show the best solutions to compare with yours |
 | Learn or Untimed, afterwards | Space | next |
 | Learn or Untimed, afterwards | Enter | play the best solution from the start |
@@ -246,7 +246,7 @@ The list beside the cube, on the Inspection tab: your plans by step, with how ma
 | Learn, a new case | Space | skip the showing: the case is known |
 | solving | turning keys | any turn; the solve ends by itself when it is done |
 | solving | Shift+Space | give up (Backspace instead, if Settings > Drill says so) |
-| solving | Esc | start again |
+| solving | Esc | start again (not on a physical cube) |
 | Untimed, physical, solving | Space | the step is done: show the best solutions to compare with yours |
 | Learn, solving | Tab | a hint: a move more of your solution each time (the card is then graded Again) |
 | Learn or Untimed, afterwards | Space | next |

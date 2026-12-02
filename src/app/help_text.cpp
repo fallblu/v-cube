@@ -48,7 +48,7 @@ struct Section {
       {T("solving"), T("Shift+Space"),                                         \
        T("give up (Backspace instead, if Settings > Drill says so)")},         \
   {                                                                            \
-    T("solving"), T("Esc"), T("start again")                                   \
+    T("solving"), T("Esc"), T("start again (not on a physical cube)")          \
   }
 #define PRACTICE_UNTIMED_PHYSICAL                                              \
   {T("Untimed, physical, solving"), T("Space"),                                \
