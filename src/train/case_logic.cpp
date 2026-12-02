@@ -390,7 +390,8 @@ std::string describeCheck(const AlgCheck &check) {
   if (!check.reducesTo.empty()) {
     return "→ " + check.reducesToName + ", " + moves;
   }
-  if (check.fit->before == 0 && check.fit->after == 0) {
+  if (check.fitFromStored ||
+      (check.fit->before == 0 && check.fit->after == 0)) {
     return moves;
   }
   std::string shape;
@@ -582,6 +583,8 @@ CaseAnalysis analyzeCase(const AlgSet &set, const CaseGroup &group,
     const std::string &text = i == shown ? view->rest : c.algs[i];
     if (auto fit = fitAlg(a.display, parseAlgOrEmpty(text), free, aufs)) {
       check.fit = fit;
+    } else {
+      check.fitFromStored = true;
     }
   }
   return a;

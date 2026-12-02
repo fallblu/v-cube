@@ -702,6 +702,31 @@ TEST_CASE("leading moves are greyed before brackets and as AUF groups") {
   }
 }
 
+TEST_CASE("an alg no U turn fits to the case as shown writes no AUF") {
+  // The case is shown turned by the main alg's y; the other alg, written
+  // without it, would need a rotation from there.
+  const std::string main = "y R U R' U'";
+  const std::string other = "y R U R' U' y'";
+  AlgSet set;
+  set.id = "f2l";
+  CaseGroup g{"Cases", std::nullopt, {}};
+  // Stored a U turn on, so that the alg needs one from the stored case.
+  g.cases.push_back(
+      {"c", "C", stateSolvedBy(parseAlgOrEmpty(main)) * uTurn(1), {}});
+  set.groups.push_back(g);
+  AlgCase &c = set.groups[0].cases[0];
+  c.algs = {main, other};
+  CaseAnalysis a = analyzeCase(set, set.groups[0], c);
+  REQUIRE(a.passing.size() == 2);
+  CHECK_FALSE(a.checks[0].fitFromStored);
+  REQUIRE_FALSE(
+      fitAlg(a.display, parseAlgOrEmpty(other), set.spec.free, aufsOf(set)));
+  CHECK(a.checks[1].passes());
+  CHECK(a.checks[1].fitFromStored);
+  CHECK(a.checks[1].fit->before != 0);
+  CHECK(describeCheck(a.checks[1]) == "4 moves");
+}
+
 TEST_CASE("case analysis picks the first passing alg as the main alg") {
   AlgSet set = ollLikeSet();
   AlgCase &sune = set.groups[0].cases[0];

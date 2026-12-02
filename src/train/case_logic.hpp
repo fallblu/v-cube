@@ -105,6 +105,10 @@ struct AlgCheck {
   // this other case of the set instead of finishing the step.
   std::string reducesTo;     // its id, or empty
   std::string reducesToName; // and its name
+  // In a case analysis (see CaseAnalysis): the alg passes, but no U turn
+  // fits it to the case as shown, so `fit` is to the case as stored and
+  // describeCheck() writes no AUF for it.
+  bool fitFromStored = false;
 
   bool passes() const { return fit.has_value(); }
 };
@@ -147,7 +151,7 @@ struct CaseAnalysis {
   // One per alg, in list order. Every passing alg's `fit` is relative to
   // `display`, except a reduction step's, which is done from the case as
   // stored, and an alg that would need a rotation (no U turn) from there,
-  // which keeps its fit to the case as stored.
+  // which is marked `fitFromStored`.
   std::vector<AlgCheck> checks;
   std::vector<std::size_t> passing; // indices of passing algs
   std::optional<std::size_t> main;  // the first passing alg
