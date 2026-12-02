@@ -362,6 +362,73 @@ TEST_CASE("the Alg Lab file keeps everything", "[alglab][io]") {
   CHECK(again.newCaseId() == "2");
 }
 
+TEST_CASE("saved built-in profiles are upgraded when an older file loads") {
+  const ErgoProfile &grip = builtinErgoProfiles().front();
+  const ErgoProfile &oldGrip = previousBuiltinErgoProfiles().front();
+  REQUIRE(oldGrip.name == grip.name);
+  REQUIRE(oldGrip != grip);
+  CHECK(previousBuiltinErgoProfiles().size() == builtinErgoProfiles().size());
+
+  auto fileWith = [](const std::vector<ErgoProfile> &ps, int version) {
+    AlgLabData d;
+    d.profiles = ps;
+    QJsonObject o = algLabToJson(d);
+    o["version"] = version;
+    return o;
+  };
+  ErgoProfile custom = builtinErgoProfiles()[1];
+  custom.name = "Mine";
+  custom.moves["R"] = 9.0;
+
+  // An untouched old copy becomes the new one; a custom profile stays.
+  bool kept = true;
+  AlgLabData a =
+      algLabFromJson(fileWith({oldGrip, custom}, 2), &kept);
+  REQUIRE(a.profiles.size() == 2);
+  CHECK(a.profiles[0] == grip);
+  CHECK(a.profiles[1] == custom);
+  CHECK_FALSE(kept);
+
+  // An edited copy (one cost changed) is kept, and reported.
+  ErgoProfile edited = oldGrip;
+  edited.grips->tricks.front().cost += 0.5;
+  kept = false;
+  a = algLabFromJson(fileWith({edited}, 2), &kept);
+  REQUIRE(a.profiles.size() == 1);
+  CHECK(a.profiles[0] == edited);
+  CHECK(kept);
+
+  // The function alone, on the profiles as they are in memory.
+  std::vector<ErgoProfile> ps = {oldGrip, edited, custom};
+  ps[1].name = "Right-handed 2H";
+  ps[1].moves["R"] = 4.0;
+  CHECK(upgradeBuiltinProfiles(ps));
+  CHECK(ps[0] == grip);
+  CHECK(ps[1].moves.at("R") == 4.0);
+  CHECK(ps[2] == custom);
+
+  // A current file isn't touched.
+  a = algLabFromJson(fileWith({oldGrip}, 3), &kept);
+  CHECK(a.profiles[0] == oldGrip);
+
+  // The store reports it, and a file it saves is the current version.
+  QTemporaryDir dir;
+  QString path = QDir(dir.path()).filePath("alglab.json");
+  {
+    QFile f(path);
+    REQUIRE(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(fileWith({edited}, 2)).toJson());
+  }
+  AlgLabStore store(path);
+  REQUIRE(store.load());
+  CHECK(store.keptEditedProfiles());
+  CHECK(store.profiles().front() == edited);
+  REQUIRE(store.save());
+  QFile f(path);
+  REQUIRE(f.open(QIODevice::ReadOnly));
+  CHECK(QJsonDocument::fromJson(f.readAll()).object()["version"] == 3);
+}
+
 TEST_CASE("an Alg Lab file edited by hand reads what can be used",
           "[alglab][io]") {
   QJsonObject o = testing::parsedJson(R"({

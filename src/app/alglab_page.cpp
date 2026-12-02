@@ -5,6 +5,7 @@
 #include "app/ui_text.hpp"
 
 #include <QScrollArea>
+#include <QTimer>
 
 namespace vcube {
 
@@ -525,6 +526,16 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
     }
   });
   updateGenControls();
+  // Said once: an old file had a built-in profile edited, so it kept it.
+  if (store_.keptEditedProfiles() &&
+      !saved::lab("profilesNoteShown", false).get().toBool()) {
+    saved::lab("profilesNoteShown").set(true);
+    QTimer::singleShot(0, this, [this] {
+      emit message(tr("Your built-in profiles were edited, so they weren't "
+                      "updated. Restore the built-in profiles to get the new "
+                      "fingertricks."));
+    });
+  }
 }
 
 AlgLabPage::~AlgLabPage() {
