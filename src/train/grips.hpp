@@ -56,7 +56,9 @@ struct GripTrick {
   std::string how;          // "flick", "push", "pull", ...
   GripMask from = kAnyGrip; // the hand's grips it starts from
   int turn = 0;             // steps the hand's thumb moves (R: +1)
-  bool reset = false;       // both hands end home (a rotation)
+  // The hands that don't do the trick let go and end home: both for a
+  // Hand::Both rotation, the other hand for a one-hand one (x as r).
+  bool reset = false;
   double cost = 1.0;
   bool on = true; // off: never chosen
   friend bool operator==(const GripTrick &, const GripTrick &) = default;
@@ -79,8 +81,8 @@ struct GripModel {
 
 // v-cube's standard two-handed catalogue: flicks, pushes and pulls, wrist
 // turns, ring-finger D moves, F and B moves from above with the thumb down
-// and from below with the thumb up, and rotations as a regrip of both
-// hands.
+// and from below with the thumb up, x rotations with one wrist and every
+// rotation as a regrip of both hands.
 GripModel standardGripModel();
 
 struct Grip {

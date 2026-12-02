@@ -497,7 +497,7 @@ The standard tricks:
 | F | right index from the top (thumb down), right ring from below (thumb up), the thumbs from the front, left index from the top (thumb down), a slower right index reach |
 | B | right index from below (thumb up), right ring from the top (thumb down), left index from below (thumb up) |
 | `M` | right ring finger |
-| rotations | both hands let go and take the cube again at home |
+| rotations | `x`, `x'`, `x2` and `x2'` with the right wrist (`x` and `x'` with the left too) while the other hand lets go; every rotation as both hands letting go and taking the cube again at home |
 
 #### Test tab
 

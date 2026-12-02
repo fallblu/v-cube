@@ -196,6 +196,20 @@ GripModel standardGripModel() {
   add("M'", H::Right, F::Ring, "push", hm, 0, 1.4);
   add("M", H::Right, F::Ring, "pull", hm, 0, 1.6);
   add("M2", H::Right, F::Ring, "double push", hm, 0, 2.0);
+  // x rotations with one wrist, as r and l: the other hand lets go and
+  // takes the cube again home.
+  add("x", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.2);
+  m.tricks.back().reset = true;
+  add("x", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.5);
+  m.tricks.back().reset = true;
+  add("x'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.2);
+  m.tricks.back().reset = true;
+  add("x'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.5);
+  m.tricks.back().reset = true;
+  add("x2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.8);
+  m.tricks.back().reset = true;
+  add("x2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.8);
+  m.tricks.back().reset = true;
   // Rotations: both hands let go and take the cube again, home.
   for (const char *r : {"x", "x'", "y", "y'", "z", "z'"}) {
     double c = r[0] == 'y' ? 1.5 : r[0] == 'x' ? 1.8 : 2.2;
@@ -317,7 +331,7 @@ public:
       if (k.hand == Hand::Right && !(k.from & gripBit(r))) {
         continue;
       }
-      if (k.reset && r != r0) {
+      if (k.reset && k.hand != Hand::Right && r != r0) {
         continue; // no point regripping before letting go
       }
       double cr = regripCost(r0, r, k.hand == Hand::Left);
@@ -325,17 +339,29 @@ public:
         if (k.hand == Hand::Left && !(k.from & gripBit(l))) {
           continue;
         }
-        if (k.reset && l != l0) {
+        if (k.reset && k.hand != Hand::Left && l != l0) {
           continue;
         }
         double cl = regripCost(l0, l, k.hand == Hand::Right);
         int r1 = r, l1 = l;
-        if (k.reset) {
-          r1 = l1 = 0;
-        } else if (k.hand == Hand::Right) {
+        if (k.hand == Hand::Right) {
           r1 += k.turn;
         } else if (k.hand == Hand::Left) {
           l1 += k.turn;
+        }
+        // A reset: the hands that don't do the trick let go and take the
+        // cube again home, hidden while one hand turns it.
+        double letGo = 0.0;
+        if (k.reset) {
+          const bool one = k.hand == Hand::Right || k.hand == Hand::Left;
+          if (k.hand != Hand::Right) {
+            letGo += one ? regripCost(r1, 0, true) : 0.0;
+            r1 = 0;
+          }
+          if (k.hand != Hand::Left) {
+            letGo += one ? regripCost(l1, 0, true) : 0.0;
+            l1 = 0;
+          }
         }
         if (r1 < kGripMin || r1 > kGripMax || l1 < kGripMin || l1 > kGripMax) {
           continue;
@@ -344,7 +370,7 @@ public:
                              : model_.strain * ((std::abs(r1) == 2 ? 1 : 0) +
                                                 (std::abs(l1) == 2 ? 1 : 0));
         visit(Edge{space_.id(r1, l1, slot), t, r, l,
-                   base + cr + cl + strain + same});
+                   base + cr + cl + letGo + strain + same});
       }
     }
   }

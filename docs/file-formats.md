@@ -508,7 +508,7 @@ and its `tricks`, each with:
 | `from` | the grips it starts from: `far down`, `down`, `home`, `up`, `far up`, comma-separated, or `any` |
 | `turn` | the steps its hand's thumb moves (R is 1) |
 | `cost` | its cost |
-| `reset` | optional, `true`: both hands end at home (rotations) |
+| `reset` | optional, `true`: the hands that don't do the trick let go and end at home (both for a `both` trick, the other hand for a one-hand rotation) |
 | `off` | optional, `true`: never chosen |
 
 A trick that can't be read is left out.

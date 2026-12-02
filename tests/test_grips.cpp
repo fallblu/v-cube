@@ -197,6 +197,26 @@ TEST_CASE("moves with no trick, rotations and turned-off tricks", "[grips]") {
   CHECK(gripCost({}, m) == 0.0);
 }
 
+TEST_CASE("x is a right wrist turn, not a regrip of both hands", "[grips]") {
+  GripPlan p = plan("x R2 F R F' R U2 r' U r U2 x'");
+  CHECK(tricks(p)[0] == "right wrist");
+  CHECK(p.steps[0].before.right == 0);
+  CHECK(p.steps[0].after.right == 1);
+  CHECK_FALSE(p.steps[0].regripRight);
+}
+
+TEST_CASE("two-hand regrips still send both hands home", "[grips]") {
+  GripModel m = standardGripModel();
+  int both = -1; // index of the "both hands regrip" y trick
+  for (std::size_t i = 0; i < m.tricks.size(); ++i)
+    if (m.tricks[i].move == "y" && m.tricks[i].hand == Hand::Both)
+      both = int(i);
+  REQUIRE(both >= 0);
+  GripPlan p =
+      planGrips(parseAlgOrEmpty("R y R"), m, GripChoice{{-1, both}}).plan;
+  CHECK(p.steps[1].after == Grip{0, 0});
+}
+
 TEST_CASE("gripCost matches the plan and grip profiles score with it",
           "[grips]") {
   GripModel m = standardGripModel();
