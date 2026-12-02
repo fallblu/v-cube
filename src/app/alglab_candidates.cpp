@@ -334,9 +334,11 @@ void AlgLabPage::addToSet(SetAlg how) {
   std::vector<std::string> newAlgs = c->algs;
   int added = 0;
   for (const std::string &a : algs) {
-    auto it =
-        std::find_if(newAlgs.begin(), newAlgs.end(),
-                     [&](const std::string &x) { return labAlgKey(x) == a; });
+    // By effect: "R U2' R'" is "R U2 R'", which the set has already.
+    auto it = std::find_if(newAlgs.begin(), newAlgs.end(),
+                           [&](const std::string &x) {
+                             return hasAlg(std::vector<std::string>{x}, a);
+                           });
     if (makeMain) {
       std::string text = it != newAlgs.end() ? *it : a;
       if (it != newAlgs.end()) {

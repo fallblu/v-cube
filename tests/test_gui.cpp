@@ -459,6 +459,7 @@ private slots:
   void aPasteOfTooManyAlgsIsTurnedDown();
   void algLabTimesEachAlg();
   void algLabPictureFollowsSelection();
+  void algLabSetKeepsOneOfEachEffect();
   void fingertrickGuidance();
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
@@ -4453,6 +4454,56 @@ void GuiTest::algLabPictureFollowsSelection() {
   QVERIFY(!text(first).contains("(U"));
   QVERIFY(text(second).contains("(U"));
   removeCandidates(lab, {first, second}); // for the tests that follow
+}
+
+// The set keeps one alg for each effect: R2' is R2, so adding "R2'" for an
+// alg it has changes nothing, and making it main moves the one it has.
+void GuiTest::algLabSetKeepsOneOfEachEffect() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  OPEN_PAGE(lab, AlgLabPage, AlgLab);
+  lab->selectCase("pll", "T");
+  lab->findChild<QTabWidget *>()->setCurrentIndex(0);
+  QTableWidget *candidates = candidateTable(lab);
+  QVERIFY(candidates);
+  auto *add = lastChild<QLineEdit>(lab, [](QLineEdit *e) {
+    return e->placeholderText().startsWith("Type an alg");
+  });
+  auto *toSet = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Add to set"; });
+  auto *makeMain = lastChild<QPushButton>(
+      lab, [](QPushButton *b) { return b->text() == "Make main alg"; });
+  QVERIFY(add && toSet && makeMain);
+  auto typeAndSelect = [&](const std::string &alg) {
+    add->setText(qs(alg));
+    QMetaObject::invokeMethod(add, "returnPressed");
+    for (int r = 0; r < candidates->rowCount(); ++r) {
+      if (candidates->item(r, 0)->data(Qt::UserRole).toString() ==
+          qs(labAlgKey(alg))) {
+        candidates->clearSelection();
+        candidates->selectRow(r);
+        return;
+      }
+    }
+    QFAIL("the alg isn't in the table");
+  };
+  const std::string turned = "R U R' U' R' F R2' U' R' U' R U R' F'";
+  typeAndSelect(turned);
+  toSet->click();
+  QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+
+  const std::string other = "R2 F2 U R2 U2 F' U F' R2 F U' F' U F2";
+  typeAndSelect(other);
+  toSet->click();
+  QCOMPARE(savedAlgs("pll", "T"), (std::vector<std::string>{kTPerm, other}));
+
+  typeAndSelect("R2' F2 U R2 U2 F' U F' R2 F U' F' U F2");
+  makeMain->click();
+  QCOMPARE(savedAlgs("pll", "T"), (std::vector<std::string>{other, kTPerm}));
+
+  // Put back as it was, for the tests that follow.
+  QVERIFY(library->setCaseAlgs("pll", "T", {kTPerm}, "Set algs"));
+  removeCandidates(lab, {turned, "R2' F2 U R2 U2 F' U F' R2 F U' F' U F2"});
 }
 
 // While the generator runs, what it finds is added to the table, which
