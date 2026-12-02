@@ -541,16 +541,6 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
     }
   });
   updateGenControls();
-  // Said once: an old file had a built-in profile edited, so it kept it.
-  if (store_.keptEditedProfiles() &&
-      !saved::lab("profilesNoteShown", false).get().toBool()) {
-    saved::lab("profilesNoteShown").set(true);
-    QTimer::singleShot(0, this, [this] {
-      emit message(tr("Your built-in profiles were edited, so they weren't "
-                      "updated. Restore the built-in profiles to get the new "
-                      "fingertricks."));
-    });
-  }
 }
 
 AlgLabPage::~AlgLabPage() {
@@ -676,6 +666,15 @@ void AlgLabPage::activated() {
 
   // Sets and their algs may have changed in the other modes.
   reloadSets();
+  // Said once, the first time Alg Lab is shown: an old file had a built-in
+  // profile edited, so it kept it.
+  if (store_.keptEditedProfiles() &&
+      !saved::lab("profilesNoteShown", false).get().toBool()) {
+    saved::lab("profilesNoteShown").set(true);
+    emit message(tr("Your built-in profiles were edited, so they weren't "
+                    "updated. Restore the built-in profiles to get the new "
+                    "fingertricks."));
+  }
 }
 
 void AlgLabPage::deactivated() { test_->cancelAttempt(); }

@@ -469,6 +469,7 @@ private slots:
   void f2lEoToggleSwitchesStore();
   void f2lEoFromOldSetting();
   void algLabMoveSetFromOldSetting();
+  void algLabEditedProfilesNoteWhenShown();
   void todayCountsBothF2LStores();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
@@ -1706,6 +1707,54 @@ void GuiTest::algLabMoveSetFromOldSetting() {
   QSettings q;
   q.remove("alglab/moveSet");
   q.remove("alglab/moveSetUpgraded");
+}
+
+// An old file had a built-in profile edited, so it was kept: Alg Lab says
+// so once, when it is first shown, not at startup.
+void GuiTest::algLabEditedProfilesNoteWhenShown() {
+  QSettings().remove("alglab/profilesNoteShown");
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  ErgoProfile edited = previousBuiltinErgoProfiles().front();
+  QVERIFY(edited.grips);
+  edited.grips->tricks.front().cost += 0.5;
+  AlgLabData old;
+  old.profiles = {edited};
+  QJsonObject o = algLabToJson(old);
+  o["version"] = 2;
+  {
+    QFile f(QDir(dir.path()).filePath("alglab.json"));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(o).toJson());
+  }
+  AppData data(dir.path());
+  data.load();
+  QVERIFY(data.lab.keptEditedProfiles());
+  QStringList messages;
+  {
+    AlgLabPage fresh(settings_, data.library, data.lab);
+    connect(&fresh, &AlgLabPage::message, this,
+            [&](const QString &m) { messages << m; });
+    QTest::qWait(20);
+    QVERIFY(messages.isEmpty());
+    QVERIFY(!QSettings().value("alglab/profilesNoteShown").toBool());
+    fresh.activate();
+    QTRY_COMPARE(messages.size(), 1);
+    VERIFY_CONTAINS(messages.front(), "Restore the built-in profiles");
+    QVERIFY(QSettings().value("alglab/profilesNoteShown").toBool());
+    fresh.deactivate();
+    fresh.activate();
+    QTest::qWait(20);
+    QCOMPARE(messages.size(), 1);
+  }
+  // Said once: not again by the next start.
+  AlgLabPage again(settings_, data.library, data.lab);
+  connect(&again, &AlgLabPage::message, this,
+          [&](const QString &m) { messages << m; });
+  again.activate();
+  QTest::qWait(20);
+  QCOMPARE(messages.size(), 1);
+  QSettings().remove("alglab/profilesNoteShown");
 }
 
 void GuiTest::todayCountsBothF2LStores() {
