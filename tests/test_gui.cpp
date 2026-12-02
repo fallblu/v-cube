@@ -588,6 +588,7 @@ void GuiTest::initTestCase() {
     q.setValue("srs/easyDays", "nan");
     q.setValue("alglab/statsWindow", 99);
     q.setValue("alglab/lengthMode", -3);
+    q.setValue("f2l/leave", QStringList{"FR", "FL"}); // before the EO flag
   }
 
   TwoPhaseSolver::warmUp(); // so that scrambles come quickly
@@ -624,6 +625,8 @@ void GuiTest::oddSettingsAreSetRight() {
     }
   }
   QCOMPARE(boxes, 2);
+  // A setting nothing reads any more is gone.
+  QVERIFY(!QSettings().contains("f2l/leave"));
 }
 
 void GuiTest::modesSwitch() {
