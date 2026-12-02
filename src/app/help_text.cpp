@@ -496,7 +496,8 @@ const char *const kTurningIntro = T(
     "Settings > Cube and keys: select a row and **Change** its key or move, or "
     "**Add** one. A turning key may be held with Shift but not Ctrl or "
     "Alt; the digits, arrows, function keys and the modes' own keys can't "
-    "be bound.");
+    "be bound. Y, T, X and . turn the slices S, S', E and E'; a keymap saved "
+    "before they existed gains the ones whose key and move are both free.");
 const char *const kTurningOutro =
     T("Before a solve starts, the cube only turns as a whole (rotations), so "
       "that a slip can't turn a face early.");

@@ -279,7 +279,7 @@ AppSettings AppSettings::load() {
     Keymap k = Keymap::fromStrings(q.value("input/keymap").toStringList(),
                                    &s.droppedKeyBindings);
     if (!k.bindings.empty()) {
-      s.keymap = k;
+      s.keymap = Keymap::withNewDefaults(k);
     }
   }
   s.neutrality = loadNeutrality(q);

@@ -507,6 +507,7 @@ private slots:
   void timerSaysItsResult();
   void bareAltReachesTheMenuBar();
   void keymapIsSavedAndReadBack();
+  void sliceKeysAreDefaultAndAddedToSavedKeymaps();
   void srsStepsAreWrittenAndRead();
   void caseFilterHidesWhatDoesntMatch();
   void optimalCountsUseTheChosenHolds();
@@ -3985,6 +3986,45 @@ void GuiTest::bareAltReachesTheMenuBar() {
 
 // The key bindings as they are kept in the settings: lines that can't be
 // read, or bind a key the modes use, are left out and counted.
+// Y, T, X and . turn S, S', E and E'; a saved keymap gains the ones whose
+// key and move are both free, and keeps every binding it has.
+void GuiTest::sliceKeysAreDefaultAndAddedToSavedKeymaps() {
+  auto move = [](const char *text) { return parseAlgOrEmpty(text).front(); };
+  const Keymap defaults = Keymap::defaultLayout();
+  QCOMPARE(defaults.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QCOMPARE(defaults.lookup(Qt::Key_T, false), std::optional<Move>(move("S'")));
+  QCOMPARE(defaults.lookup(Qt::Key_X, false), std::optional<Move>(move("E")));
+  QCOMPARE(defaults.lookup(Qt::Key_Period, false),
+           std::optional<Move>(move("E'")));
+
+  // T is taken by x: it stays, so S' gets no key.
+  Keymap saved = Keymap::fromStrings({"T=x", "I=R"});
+  Keymap loaded = Keymap::withNewDefaults(saved);
+  QCOMPARE(loaded.lookup(Qt::Key_T, false), std::optional<Move>(move("x")));
+  QCOMPARE(loaded.lookup(Qt::Key_I, false), std::optional<Move>(move("R")));
+  QCOMPARE(loaded.lookup(Qt::Key_Y, false), std::optional<Move>(move("S")));
+  QCOMPARE(loaded.lookup(Qt::Key_X, false), std::optional<Move>(move("E")));
+  QCOMPARE(loaded.lookup(Qt::Key_Period, false),
+           std::optional<Move>(move("E'")));
+  for (const KeyBinding &b : loaded.bindings) {
+    QVERIFY(!(b.move == move("S'")));
+  }
+  QCOMPARE(loaded.bindings.size(), saved.bindings.size() + 3);
+
+  // A move turned by another key is not added; S2 is not S.
+  loaded = Keymap::withNewDefaults(Keymap::fromStrings({"B=S", "C=S2"}));
+  QVERIFY(!loaded.lookup(Qt::Key_Y, false));
+  QCOMPARE(loaded.lookup(Qt::Key_T, false), std::optional<Move>(move("S'")));
+
+  // A key bound with Shift only still counts as bound.
+  loaded = Keymap::withNewDefaults(Keymap::fromStrings({"Shift+X=R"}));
+  QVERIFY(!loaded.lookup(Qt::Key_X, false));
+  QCOMPARE(loaded.bindings.size(), std::size_t{4});
+
+  // Nothing to add to a full default keymap.
+  QCOMPARE(Keymap::withNewDefaults(defaults), defaults);
+}
+
 void GuiTest::keymapIsSavedAndReadBack() {
   const Keymap defaults = Keymap::defaultLayout();
   int dropped = -1;

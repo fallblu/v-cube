@@ -26,7 +26,7 @@ A key only reaches the mode's page when no text field or dialog has the keyboard
 
 ## Turning keys
 
-The virtual cube (Learn, Drill on the virtual cube, the Solves modes' virtual sessions, EO Cross, F2L, Alg Lab's virtual test sessions) is turned with cstimer's face keys. Shift and a face key turns the wide layer, e.g. Shift+I is `r` and Shift+G is `f'`. Remap them in Settings > Cube and keys: select a row and **Change** its key or move, or **Add** one. A turning key may be held with Shift but not Ctrl or Alt; the digits, arrows, function keys and the modes' own keys can't be bound.
+The virtual cube (Learn, Drill on the virtual cube, the Solves modes' virtual sessions, EO Cross, F2L, Alg Lab's virtual test sessions) is turned with cstimer's face keys. Shift and a face key turns the wide layer, e.g. Shift+I is `r` and Shift+G is `f'`. Remap them in Settings > Cube and keys: select a row and **Change** its key or move, or **Add** one. A turning key may be held with Shift but not Ctrl or Alt; the digits, arrows, function keys and the modes' own keys can't be bound. Y, T, X and . turn the slices S, S', E and E'; a keymap saved before they existed gains the ones whose key and move are both free.
 
 | Key | Move | Key | Move | Key | Move | Key | Move |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ The virtual cube (Learn, Drill on the virtual cube, the Solves modes' virtual se
 | W | B | Shift+W | b | O | B' | Shift+O | b' |
 | U | M' | M | M | R | x | V | x' |
 | ; | y | A | y' | P | z | Q | z' |
+| Y | S | T | S' | X | E | . | E' |
 
 Before a solve starts, the cube only turns as a whole (rotations), so that a slip can't turn a face early.
 
