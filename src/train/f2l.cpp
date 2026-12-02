@@ -747,7 +747,7 @@ PairAnalysis analysePair(const CubieCube &state, Slot slot,
       std::string name = o.caseName.empty() ? o.caseId : o.caseName;
       auto same = std::find_if(
           out.solutions.begin(), out.solutions.end(),
-          [&alg](const RankedSolution &r) { return r.alg == alg; });
+          [&alg](const RankedSolution &r) { return sameTurns(r.alg, alg); });
       if (same != out.solutions.end()) {
         same->setCase = name;
       } else if (!alg.empty()) {

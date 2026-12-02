@@ -245,6 +245,27 @@ TEST_CASE("a chosen solution is known done in either slot", "[f2l]") {
   CHECK(checked > 0);
 }
 
+TEST_CASE("the reference alg is one solution however it is spelled", "[f2l]") {
+  AlgSet set = pairSet();
+  REQUIRE(set.groups[0].cases[2].id == "FR-3");
+  set.groups[0].cases[2].algs = {"R U2' R' U R U' R'"};
+  const Alg plain = parseAlgOrEmpty(kFrAlgs[2]);
+  AnalysisOptions options = optionsFor(F2LConfig{});
+  options.reference = std::make_shared<const AlgSet>(set);
+  PairAnalysis a =
+      analysePair(after(CubieCube{}, invert(plain)), Slot::FR, options);
+  REQUIRE(a.found());
+  auto same = [&plain](const RankedSolution &r) {
+    return sameTurns(r.alg, plain);
+  };
+  CHECK(std::count_if(a.solutions.begin(), a.solutions.end(), same) == 1);
+  auto marked =
+      std::find_if(a.solutions.begin(), a.solutions.end(),
+                   [](const RankedSolution &r) { return !r.setCase.empty(); });
+  REQUIRE(marked != a.solutions.end());
+  CHECK(same(*marked));
+}
+
 TEST_CASE("a pair is known solved with the U turn it needs", "[f2l]") {
   F2LConfig config;
   const Alg insert = parseAlgOrEmpty("R U R'");
