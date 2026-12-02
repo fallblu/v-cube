@@ -243,6 +243,12 @@ TEST_CASE("gripCost matches the plan and grip profiles score with it",
         "R U2 R2 F R F' U2 R' F R F'", "r U R' U' r' F R F'", "M' U M U2"}) {
     Alg alg = parseAlgOrEmpty(a);
     CHECK(gripCost(alg, m) == Catch::Approx(planGrips(alg, m).plan.total));
+    GripCostDp dp(m);
+    CHECK(dp.cost() == 0.0);
+    for (std::size_t i = 0; i < alg.size(); ++i) {
+      dp.push(alg[i]);
+      CHECK(dp.cost() == Catch::Approx(gripCost(slice(alg, 0, i + 1), m)));
+    }
   }
   const ErgoProfile &g = builtinErgoProfiles().front();
   REQUIRE(g.grips);

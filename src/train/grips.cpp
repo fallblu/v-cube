@@ -585,6 +585,40 @@ double gripCost(const Alg &alg, const GripModel &model) {
   return *std::min_element(cur.begin(), cur.end());
 }
 
+GripCostDp::GripCostDp(const GripModel &model)
+    : model_(&model), best_(Space::size()) {
+  Planner pl({}, model, {});
+  for (std::size_t s = 0; s < Space::size(); ++s) {
+    best_[s] = pl.startCost(s);
+  }
+}
+
+void GripCostDp::push(Move m) {
+  // A planner for the move alone turns it as the last move, without the
+  // strain of where it ends; the strain of the move before, no longer
+  // last, is added first.
+  Planner pl({m}, *model_, {});
+  std::vector<double> next(Space::size(), kInf);
+  for (std::size_t s = 0; s < Space::size(); ++s) {
+    if (best_[s] == kInf) {
+      continue;
+    }
+    double c0 = best_[s];
+    if (!empty_) {
+      c0 += model_->strain * ((std::abs(Space::right(s)) == 2 ? 1 : 0) +
+                              (std::abs(Space::left(s)) == 2 ? 1 : 0));
+    }
+    for (int t : pl.allowed(0)) {
+      pl.edges(0, s, t, [&](const Edge &e) {
+        next[e.to] = std::min(next[e.to], c0 + e.cost);
+      });
+    }
+  }
+  best_.swap(next);
+  cost_ = *std::min_element(best_.begin(), best_.end());
+  empty_ = false;
+}
+
 std::string gripPlanText(const GripPlan &plan, const GripModel &model) {
   auto grips = [](Grip g) {
     return "right thumb " + std::string(gripName(g.right)) + ", left thumb " +

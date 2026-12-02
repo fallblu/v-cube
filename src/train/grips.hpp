@@ -138,6 +138,22 @@ GripResult planGrips(const Alg &alg, const GripModel &model,
 // The plan's cost alone (what a ranking needs, without the steps).
 double gripCost(const Alg &alg, const GripModel &model);
 
+// gripCost() a move at a time, for a search that grows algs move by move:
+// after pushing the moves of an alg, cost() is gripCost() of it. Copies
+// are cheap enough to branch on.
+class GripCostDp {
+public:
+  explicit GripCostDp(const GripModel &model);
+  void push(Move m);
+  double cost() const { return cost_; }
+
+private:
+  const GripModel *model_;
+  std::vector<double> best_; // per planner state, the last move unstrained
+  double cost_ = 0.0;
+  bool empty_ = true;
+};
+
 // The plan as text, a line per move with its regrips, for copying.
 std::string gripPlanText(const GripPlan &plan, const GripModel &model);
 
