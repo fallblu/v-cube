@@ -498,7 +498,7 @@ void CasePage::buildTree() {
       }
       item->setData(0, CaseFilter::kSearchRole, algs.join('\n'));
       if (eligible(c.id)) {
-        item->setToolTip(0, qs(info->shown->prefix + info->shown->rest));
+        item->setToolTip(0, qs(c.algs[*info->shownAlg]));
       } else {
         item->setForeground(0, muted);
         item->setToolTip(0, tr("No alg solves this case yet, so it is "
@@ -698,8 +698,7 @@ bool CasePage::fillCaseMenu(QMenu &menu, QTreeWidgetItem *item) {
     const AlgSet *s = set();
     const AlgCase *ac = s ? s->findCase(id) : nullptr;
     if (ac && eligible(id)) {
-      const AlgView &shown = *infoOf(id)->shown;
-      QApplication::clipboard()->setText(qs(shown.prefix + shown.rest));
+      QApplication::clipboard()->setText(qs(ac->algs[*infoOf(id)->shownAlg]));
     }
   });
   copy->setEnabled(eligible(id));

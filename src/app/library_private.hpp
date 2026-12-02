@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/alg_html.hpp"
 #include "app/alglab_common.hpp"
 #include "app/case_filter.hpp"
 #include "app/case_history_dialog.hpp"

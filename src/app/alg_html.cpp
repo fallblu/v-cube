@@ -6,7 +6,9 @@
 #include "train/case_logic.hpp"
 #include "train/enum_ids.hpp"
 
+#include <QApplication>
 #include <QObject>
+#include <QPalette>
 #include <QStringList>
 
 #include <array>
@@ -19,6 +21,21 @@ constexpr char kTrContext[] = "vcube::LearnPage";
 constexpr auto tr = trIn<kTrContext>;
 
 } // namespace
+
+QString algHtml(const AlgView &v) {
+  QString html = qs(v.prefix).toHtmlEscaped();
+  if (!html.isEmpty()) {
+    html = "<span style='color:" +
+           QApplication::palette().color(QPalette::PlaceholderText).name() +
+           "'>" + html + "</span>";
+  }
+  return html + qs(v.rest).toHtmlEscaped();
+}
+
+QString algHtml(const ViewAlg &alg) {
+  return qs(alg.auf).toHtmlEscaped() +
+         algHtml(AlgView{{}, alg.prefix, alg.text});
+}
 
 QString movesHtml(const Alg &moves, std::optional<std::size_t> mark) {
   struct Done {
@@ -84,7 +101,7 @@ QString viewAlgsHtml(const AlgSet &set, const CaseView &view,
   }
   bool first = true;
   for (const ViewAlg &alg : algs) {
-    QString line = qs(alg.moves()).toHtmlEscaped();
+    QString line = algHtml(alg);
     line = first ? "<b>" + line + "</b>" : mutedHtml(line);
     html += "<p>" + line + reachedHtml(set, alg.reducesTo) + "</p>";
     first = false;
@@ -194,7 +211,7 @@ QString linksHtml(const AlgSet &set, const std::vector<LearnLink> &links,
       line += mutedHtml(tr("no alg"));
     } else {
       const ViewAlg &alg = link.algs.front();
-      line += "<b>" + qs(alg.moves()).toHtmlEscaped() + "</b>";
+      line += "<b>" + algHtml(alg) + "</b>";
       if (!alg.reducesTo.empty()) {
         line += " " + mutedHtml("→ " + nameOf(alg.reducesTo));
       }

@@ -432,6 +432,7 @@ private slots:
   void quizAsksAmongLookAlikes();
   void drillArmsAndStopsItself();
   void libraryAddsAnAlgAndUndoes();
+  void libraryPictureFollowsSelection();
   void pastedAlgGoesToTheNamesakeChosen();
   void aPasteOfTooManyAlgsIsTurnedDown();
   void algLabTimesEachAlg();
@@ -2269,6 +2270,48 @@ void GuiTest::libraryAddsAnAlgAndUndoes() {
   QCOMPARE(savedAlgs("pll", "Ua"), std::vector<std::string>{});
   // The T perm alg was never touched.
   QCOMPARE(savedAlgs("pll", "T"), std::vector<std::string>{kTPerm});
+}
+
+void GuiTest::libraryPictureFollowsSelection() {
+  OPEN_PAGE(library, LibraryPage, Library);
+  const std::string first = "R U R' U R' U' R2 U' R' U R' U R";
+  const std::string second = "R U' R U R U R U' R' U' R2";
+  QVERIFY(library->setCaseAlgs("pll", "Ua", {first, second}, "Set algs"));
+  finishBackgroundWrites();
+  AlgLibrary lib(QDir(dataDir_).filePath("algsets"), ":/algsets");
+  lib.load();
+  const AlgSet *set = lib.find("pll");
+  QVERIFY(set);
+  const AlgCase *c = set->findCase("Ua");
+  const CaseGroup *g = set->groupOf("Ua");
+  QVERIFY(c && g);
+  const StepSpec &spec = set->specFor(*g);
+  auto expected = [&](const std::string &alg) {
+    auto view = algView(c->state, alg, spec.free, aufsOf(*set));
+    return view ? maskedFacelets(view->state, spec.mask, spec.free)
+                : FaceletCube{};
+  };
+  auto *list =
+      lastChild<AlgListWidget>(library, [](AlgListWidget *) { return true; });
+  QVERIFY(list);
+  QCOMPARE(list->topLevelItemCount(), 2);
+
+  list->setCurrentItem(list->topLevelItem(0));
+  QCOMPARE(list->topLevelItem(0)->text(1), QString("✓ main · 13 moves"));
+  QVERIFY(!list->topLevelItem(0)->text(1).contains("(U"));
+  const FaceletCube pictureOne = library->pictureShown();
+  QVERIFY(pictureOne == expected(first));
+
+  list->setCurrentItem(list->topLevelItem(1));
+  const FaceletCube pictureTwo = library->pictureShown();
+  QVERIFY(pictureTwo == expected(second));
+  QVERIFY(pictureTwo != pictureOne);
+  QVERIFY(list->topLevelItem(0)->text(1).contains("(U2)"));
+  QVERIFY(!list->topLevelItem(1)->text(1).contains("(U"));
+
+  list->setCurrentItem(list->topLevelItem(0));
+  QVERIFY(library->pictureShown() == pictureOne);
+  QVERIFY(!list->topLevelItem(0)->text(1).contains("(U"));
 }
 
 // Two cases may share a name: "Other case…" still files the alg under the

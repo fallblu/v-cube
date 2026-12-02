@@ -82,6 +82,9 @@ public:
               const AlgLabStore &lab, QWidget *parent = nullptr);
 
   void selectCase(const QString &setId, const QString &caseId);
+  // The case picture's facelets as drawn (for tests): the case as the
+  // selected alg sees it.
+  const FaceletCube &pictureShown() const { return pictureShown_; }
   // Undoes the last change, as Edit > Undo does; false if there is none.
   bool undoLast();
   // Sets a case's algs for another mode (Alg Lab), as one undoable edit
@@ -136,6 +139,7 @@ private:
   QWidget *caseContent_; // the editor
   QLineEdit *caseNameEdit_;
   QLabel *caseDiagram_;
+  FaceletCube pictureShown_;
   QLabel *caseGroup_;
   QLabel *caseAlgCount_;
   QLabel *caseProgress_;
@@ -194,6 +198,13 @@ private:
   // The case's Learn card and drill statistics, for the History tab.
   QString historyHtml(const AlgCase &c) const;
   void refreshAlgList();
+  // The case as the selected alg sees it, worked out once for each case and
+  // selection (see LibraryEditor::analysisOf).
+  const CaseAnalysis *selectedAnalysis(const AlgCase &c);
+  void refreshChecks(); // each alg's check text, from the selected alg
+  void updatePicture(const AlgCase &c);
+  void updateSummary(const AlgCase &c);
+  void selectionChanged(); // another alg was selected
   void updateGrips();
   // Stores `texts` as the algs of a case of the current set, which need
   // not be the one shown.

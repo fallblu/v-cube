@@ -109,11 +109,7 @@ void LibraryPage::loadCase() {
   caseBox_->setTitle(qs(c->name));
   AlgSet *s = set();
   const CaseGroup &group = *s->groupOf(c->id);
-  const StepSpec &spec = s->specFor(group);
   const CaseAnalysis *a = editor_.analysisOf(c->id);
-  caseDiagram_->setPixmap(cube_painter::diagram(
-      maskedFacelets(a ? a->display : c->state, spec.mask, spec.free),
-      spec.view, diagramSize(), look(), devicePixelRatioF()));
   caseGroup_->setText(qs(group.name) +
                       (group.spec ? tr(" (its own step settings)") : ""));
   int passing = a ? static_cast<int>(a->passing.size()) : 0;
@@ -141,9 +137,19 @@ void LibraryPage::loadCase() {
   }
   caseProgress_->setText(progress.join("; "));
   caseHistory_->setText(historyHtml(*c));
+  refreshAlgList();
+  updatePicture(*c);
+  updateSummary(*c);
+  updateActions();
+}
+
+void LibraryPage::updateSummary(const AlgCase &c) {
+  AlgSet *s = set();
+  const CaseAnalysis *a = selectedAnalysis(c);
+  caseSummary_->setTextFormat(Qt::PlainText);
   if (a && a->main && s->reduction) {
     // Every step from this case to the end, by the set's main algs.
-    Chain chain = solveChain(*s, c->state);
+    Chain chain = solveChain(*s, c.state);
     QStringList steps;
     for (const ChainStep &step : chain.steps) {
       steps << qs(step.alg);
@@ -155,14 +161,24 @@ void LibraryPage::loadCase() {
                   .arg(steps.join("  ·  "))
             : tr("Its steps don't reach the end: %1").arg(steps.join("  ·  ")));
   } else if (a && a->main) {
-    caseSummary_->setText(tr("Shown as the main alg starts: %1")
-                              .arg(qs(a->shown->prefix + a->shown->rest)));
+    // The alg as typed, what the picture already did greyed.
+    caseSummary_->setTextFormat(Qt::RichText);
+    caseSummary_->setText(
+        tr("Shown from this alg: %1").arg(algHtml(*a->shown)));
   } else {
-    caseSummary_->setText(c->algs.empty() ? tr("No algs yet.")
-                                          : tr("No alg solves this case yet."));
+    caseSummary_->setText(c.algs.empty() ? tr("No algs yet.")
+                                         : tr("No alg solves this case yet."));
   }
-  refreshAlgList();
-  updateActions();
+}
+
+void LibraryPage::updatePicture(const AlgCase &c) {
+  const AlgSet *s = set();
+  const StepSpec &spec = s->specFor(*s->groupOf(c.id));
+  const CaseAnalysis *a = selectedAnalysis(c);
+  pictureShown_ =
+      maskedFacelets(a ? a->display : c.state, spec.mask, spec.free);
+  caseDiagram_->setPixmap(cube_painter::diagram(
+      pictureShown_, spec.view, diagramSize(), look(), devicePixelRatioF()));
 }
 
 void LibraryPage::refreshAlgList() {
@@ -184,23 +200,12 @@ void LibraryPage::refreshAlgList() {
         continue;
       }
       const AlgCheck &check = a->checks[i];
-      QString result = qs(describeCheck(check));
-      if (check.passes()) {
-        bool isMain = a->main == i;
-        item->setText(1, (isMain ? tr("✓ main · %1") : tr("✓ %1")).arg(result));
-        item->setForeground(1, kPassColour);
-        if (isMain) {
-          QFont f = item->font(0);
-          f.setBold(true);
-          item->setFont(0, f);
-        }
-      } else {
-        item->setText(1, tr("✗ %1").arg(result));
-        item->setForeground(1, kFailColour);
+      if (!check.passes()) {
         item->setForeground(0, kFailColour);
-      }
-      if (check.parseError) {
-        item->setToolTip(1, qs(check.parseError->message));
+      } else if (a->main == i) {
+        QFont f = item->font(0);
+        f.setBold(true);
+        item->setFont(0, f);
       }
     }
     // Each alg's times from Alg Lab, on each cube it was timed on.
@@ -226,7 +231,52 @@ void LibraryPage::refreshAlgList() {
     algList_->setCurrentItem(algList_->topLevelItem(row));
   }
   loading_ = false;
+  refreshChecks();
   updateGrips();
+}
+
+const CaseAnalysis *LibraryPage::selectedAnalysis(const AlgCase &c) {
+  QTreeWidgetItem *item = algList_->currentItem();
+  int row = item ? algList_->indexOfTopLevelItem(item) : -1;
+  return editor_.analysisOf(
+      c.id, row >= 0 ? std::optional<std::size_t>(static_cast<std::size_t>(row))
+                     : std::nullopt);
+}
+
+void LibraryPage::refreshChecks() {
+  const AlgCase *c = currentCase();
+  const CaseAnalysis *a = c ? selectedAnalysis(*c) : nullptr;
+  for (int i = 0; a && i < algList_->topLevelItemCount(); ++i) {
+    const auto row = static_cast<std::size_t>(i);
+    QTreeWidgetItem *item = algList_->topLevelItem(i);
+    if (row >= a->checks.size()) {
+      continue;
+    }
+    const AlgCheck &check = a->checks[row];
+    QString result = qs(describeCheck(check));
+    if (check.passes()) {
+      bool isMain = a->main == row;
+      item->setText(1, (isMain ? tr("✓ main · %1") : tr("✓ %1")).arg(result));
+      item->setForeground(1, kPassColour);
+    } else {
+      item->setText(1, tr("✗ %1").arg(result));
+      item->setForeground(1, kFailColour);
+    }
+    item->setToolTip(1, check.parseError ? qs(check.parseError->message)
+                                         : QString());
+  }
+}
+
+void LibraryPage::selectionChanged() {
+  if (loading_) {
+    return;
+  }
+  // The picture, the summary and each alg's check follow the selected alg.
+  if (const AlgCase *c = currentCase()) {
+    refreshChecks();
+    updatePicture(*c);
+    updateSummary(*c);
+  }
 }
 
 void LibraryPage::updateGrips() {

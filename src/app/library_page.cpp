@@ -364,6 +364,8 @@ LibraryPage::LibraryPage(AppSettings &settings, AlgLibrary &library,
           &LibraryPage::updateActions);
   connect(algList_, &QTreeWidget::currentItemChanged, this,
           &LibraryPage::updateGrips);
+  connect(algList_, &QTreeWidget::currentItemChanged, this,
+          &LibraryPage::selectionChanged);
   connect(qApp, &QApplication::focusChanged, this, [this] {
     if (isActivePage()) {
       updateActions(); // the keys act on the alg list or the case tree

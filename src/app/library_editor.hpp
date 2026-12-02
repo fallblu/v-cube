@@ -69,6 +69,10 @@ public:
   // first needed.
   const std::map<std::string, CaseAnalysis> &analysisFor(const AlgSet &s);
   const CaseAnalysis *analysisOf(const std::string &caseId);
+  // The same with the case shown from the alg at `selected` (see
+  // analyzeCase); the last one asked for is kept.
+  const CaseAnalysis *analysisOf(const std::string &caseId,
+                                 std::optional<std::size_t> selected);
   // The algs of the set that don't solve their cases.
   int failingIn(const AlgSet &s);
 
@@ -106,6 +110,13 @@ private:
   Message message_;
   bool reverting_ = false; // see applyEdit()
   std::map<std::string, std::map<std::string, CaseAnalysis>> analysis_;
+  struct Selected {
+    std::string setId;
+    std::string caseId;
+    std::size_t alg = 0;
+    CaseAnalysis analysis;
+  };
+  std::optional<Selected> selected_; // see analysisOf(id, selected)
 
   void push(const QString &text, Edit edit);
   // Brings the checks up to date and shows the change.

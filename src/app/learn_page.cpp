@@ -392,8 +392,12 @@ NewOrder LearnPage::newOrder() const {
 
 int LearnPage::algMoves(const std::string &caseId) const {
   const CaseInfo *info = infoOf(caseId);
-  return info && info->shown
-             ? static_cast<int>(parseAlgOrEmpty(info->shown->rest).size())
+  const AlgSet *s = set();
+  const AlgCase *c = s ? s->findCase(caseId) : nullptr;
+  // The whole alg as typed, not only what the picture still has to do.
+  return info && info->shownAlg && c
+             ? static_cast<int>(
+                   parseAlgOrEmpty(c->algs[*info->shownAlg]).size())
              : 0;
 }
 
