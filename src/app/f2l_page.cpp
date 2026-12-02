@@ -171,6 +171,10 @@ void F2LPage::addOptions(OptionBar *bar) {
 
 void F2LPage::loadChoices() {
   config_.eo = savedF2LEo();
+  if (QSettings().contains("f2l/method")) {
+    saveChoices(); // the EO flag replaces the method
+    QSettings().remove("f2l/method");
+  }
   // Solutions are searched with every move the method allows.
   config_.dMoves = true;
   config_.halfFB = true;
@@ -179,7 +183,6 @@ void F2LPage::loadChoices() {
 
 void F2LPage::saveChoices() const {
   saved::practice("f2l", "eo").set(config_.eo);
-  QSettings().remove("f2l/method"); // what the EO flag replaced
 }
 
 void F2LPage::showOptions() {
