@@ -328,16 +328,17 @@ TEST_CASE("the Alg Lab file keeps everything", "[alglab][io]") {
   CHECK_FALSE(validCost(std::numeric_limits<double>::infinity()));
   CHECK_FALSE(validCost(-0.5));
 
-  // A version 1 file gets the built-in grip profile first.
-  o = algLabToJson(d);
-  QJsonArray moveOnly;
-  moveOnly.append(o["profiles"].toArray()[1]);
-  o["profiles"] = moveOnly;
+  // A version 1 file gets the built-in grip profile first, and its
+  // untouched copy of an old move profile loads as the current one.
+  AlgLabData v1;
+  v1.profiles = {previousBuiltinErgoProfiles()[1]};
+  o = algLabToJson(v1);
   o["version"] = 1;
   auto old = algLabFromJson(o).profiles;
   REQUIRE(old.size() == 2);
   CHECK(old[0] == builtinErgoProfiles().front());
   CHECK(old[1] == builtinErgoProfiles()[1]);
+  CHECK(old[1] != previousBuiltinErgoProfiles()[1]);
   o["version"] = 2;
   CHECK(algLabFromJson(o).profiles.size() == 1);
 
@@ -400,10 +401,17 @@ TEST_CASE("saved built-in profiles are upgraded when an older file loads",
   custom.name = "Mine";
   custom.moves["R"] = 9.0;
 
+  // Untouched old copies of the move profiles become the new ones.
+  for (std::size_t i = 1; i < 3; ++i) {
+    AlgLabData up =
+        algLabFromJson(fileWith({previousBuiltinErgoProfiles()[i]}, 2));
+    REQUIRE(up.profiles.size() == 1);
+    CHECK(up.profiles[0] == builtinErgoProfiles()[i]);
+  }
+
   // An untouched old copy becomes the new one; a custom profile stays.
   bool kept = true;
-  AlgLabData a =
-      algLabFromJson(fileWith({oldGrip, custom}, 2), &kept);
+  AlgLabData a = algLabFromJson(fileWith({oldGrip, custom}, 2), &kept);
   REQUIRE(a.profiles.size() == 2);
   CHECK(a.profiles[0] == grip);
   CHECK(a.profiles[1] == custom);

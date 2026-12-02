@@ -65,7 +65,7 @@ struct MoveSetPreset {
 };
 
 // The presets v-cube ships with: the common generators for last-layer and
-// last-slot algs, then all faces.
+// last-slot algs, with wide moves and slices, then all faces.
 const std::vector<MoveSetPreset> &builtinMoveSets();
 
 // Move counts of an alg as written (rotations free except in ETM):

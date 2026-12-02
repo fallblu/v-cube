@@ -206,62 +206,62 @@ GripModel standardGripModel() {
     if (t.move[0] == 'U' || t.move[0] == 'D' || t.move[0] == 'F' ||
         t.move[0] == 'B') {
       t.move[0] = static_cast<char>(t.move[0] - 'A' + 'a');
-      t.cost += 0.3;
+      t.cost += 0.2;
       m.tricks.push_back(std::move(t));
     }
   }
-  // Wide R and L turns: the wrist, as R and L.
-  add("r", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.2);
-  add("r'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.2);
-  add("r2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.8);
-  add("r2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.8);
-  add("l", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.6);
-  add("l'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.6);
-  add("l2", H::Left, F::Wrist, "down", hm | up | fu, -2, 2.2);
-  add("l2'", H::Left, F::Wrist, "up", fd | dn | hm, 2, 2.2);
+  // Wide R and L turns: the wrist, as R and L (the same motion).
+  add("r", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.0);
+  add("r'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.0);
+  add("r2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.5);
+  add("r2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.5);
+  add("l", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.3);
+  add("l'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.3);
+  add("l2", H::Left, F::Wrist, "down", hm | up | fu, -2, 1.9);
+  add("l2'", H::Left, F::Wrist, "up", fd | dn | hm, 2, 1.9);
   // M slice: a ring finger from below, the right one from home or up, the
   // left from home or down. A push turns M', a pull M.
-  add("M'", H::Right, F::Ring, "push", hm | up, 0, 1.4);
-  add("M", H::Right, F::Ring, "pull", hm | up, 0, 1.6);
-  add("M2'", H::Right, F::Ring, "double push", hm | up, 0, 2.0);
-  add("M2", H::Right, F::Ring, "double pull", hm | up, 0, 2.2);
-  add("M'", H::Left, F::Ring, "push", hm | dn, 0, 1.6);
-  add("M", H::Left, F::Ring, "pull", hm | dn, 0, 1.8);
-  add("M2'", H::Left, F::Ring, "double push", hm | dn, 0, 2.2);
-  add("M2", H::Left, F::Ring, "double pull", hm | dn, 0, 2.4);
+  add("M'", H::Right, F::Ring, "push", hm | up, 0, 1.2);
+  add("M", H::Right, F::Ring, "pull", hm | up, 0, 1.3);
+  add("M2'", H::Right, F::Ring, "double push", hm | up, 0, 1.8);
+  add("M2", H::Right, F::Ring, "double pull", hm | up, 0, 1.9);
+  add("M'", H::Left, F::Ring, "push", hm | dn, 0, 1.4);
+  add("M", H::Left, F::Ring, "pull", hm | dn, 0, 1.5);
+  add("M2'", H::Left, F::Ring, "double push", hm | dn, 0, 2.0);
+  add("M2", H::Left, F::Ring, "double pull", hm | dn, 0, 2.1);
   // S slice: the right ring finger pushes S with the thumb down, the left
   // index flicks S'.
-  add("S", H::Right, F::Ring, "push", dn, 0, 1.6);
-  add("S'", H::Left, F::Index, "flick", hm, 0, 1.5);
-  add("S2", H::Right, F::Ring, "double push", dn, 0, 2.2);
-  add("S2'", H::Left, F::Index, "double flick", hm, 0, 2.1);
+  add("S", H::Right, F::Ring, "push", dn, 0, 1.4);
+  add("S'", H::Left, F::Index, "flick", hm, 0, 1.3);
+  add("S2", H::Right, F::Ring, "double push", dn, 0, 2.0);
+  add("S2'", H::Left, F::Index, "double flick", hm, 0, 1.9);
   // E slice: ring finger pulls, as D (left, E) and D' (right, E').
   add("E", H::Left, F::Ring, "pull", hm, 0, 1.5);
   add("E'", H::Right, F::Ring, "pull", hm, 0, 1.6);
   add("E2", H::Left, F::Ring, "double pull", hm, 0, 2.1);
   add("E2'", H::Right, F::Ring, "double pull", hm, 0, 2.1);
   // x rotations with one wrist, as r and l: the other hand lets go and
-  // takes the cube again home.
-  add("x", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.2);
+  // takes the cube again home. Lighter than R: no layer to line up.
+  add("x", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 0.6);
   m.tricks.back().reset = true;
-  add("x", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.5);
+  add("x", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 0.8);
   m.tricks.back().reset = true;
-  add("x'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.2);
+  add("x'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 0.6);
   m.tricks.back().reset = true;
-  add("x'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.5);
+  add("x'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 0.8);
   m.tricks.back().reset = true;
-  add("x2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.8);
+  add("x2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 0.9);
   m.tricks.back().reset = true;
-  add("x2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.8);
+  add("x2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 0.9);
   m.tricks.back().reset = true;
   // Rotations: both hands let go and take the cube again, home.
   for (const char *r : {"x", "x'", "y", "y'", "z", "z'"}) {
-    double c = r[0] == 'y' ? 1.5 : r[0] == 'x' ? 1.8 : 2.2;
+    double c = r[0] == 'y' ? 1.2 : r[0] == 'x' ? 1.8 : 2.2;
     add(r, H::Both, F::Hands, "regrip", kAnyGrip, 0, c);
     m.tricks.back().reset = true;
   }
   for (const char *r : {"x2", "x2'", "y2", "y2'", "z2", "z2'"}) {
-    double c = r[0] == 'y' ? 2.2 : r[0] == 'x' ? 2.6 : 3.0;
+    double c = r[0] == 'y' ? 1.8 : r[0] == 'x' ? 2.6 : 3.0;
     add(r, H::Both, F::Hands, "regrip", kAnyGrip, 0, c);
     m.tricks.back().reset = true;
   }

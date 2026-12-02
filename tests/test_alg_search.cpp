@@ -76,6 +76,17 @@ TEST_CASE("move sets read and write their text form", "[movesets]") {
 
   CHECK(builtinMoveSets().front().name == "<U, R>");
   CHECK(builtinMoveSets().back().set == MoveSet::allFaces());
+  // Presets for rotations, wide moves and slices, before "All faces".
+  std::vector<std::string> names;
+  for (const MoveSetPreset &p : builtinMoveSets()) {
+    names.push_back(p.name);
+  }
+  for (const char *n : {"<U, R, r>", "<U, R, M>", "<U, R, r, M>",
+                        "<U, R, F, S>", "<U, R, r, M, S>"}) {
+    INFO(n);
+    CHECK(std::ranges::find(names, n) != names.end());
+  }
+  CHECK(names.back() == "All faces");
 }
 
 TEST_CASE("move counts in four metrics", "[movesets]") {

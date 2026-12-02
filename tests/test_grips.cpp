@@ -351,3 +351,30 @@ TEST_CASE("half turns are spelled from their plan", "[grips]") {
   }
   CHECK(toString(spellFromPlan(parseAlgOrEmpty("R2 U"), only)) == "R2' U");
 }
+
+TEST_CASE("rotations, wide moves and slices aren't punished", "[grips]") {
+  GripModel m = standardGripModel();
+  // A rotation and wide moves cost no more than the same turns without
+  // them, in the fixed frame, written with the half turn the hands turn
+  // (R2' after the x takes the thumb back down).
+  Alg rotated = parseAlgOrEmpty("x R2' F R F' R U2 r' U r U2 x'");
+  Alg fixed = fixedFrame(rotated);
+  INFO(toString(fixed));
+  CHECK(gripCost(rotated, m) <= gripCost(fixed, m));
+  // M U Sune is within a quarter of R U Sune.
+  double slices = gripCost(parseAlgOrEmpty("M' U M U2 M' U M"), m);
+  double faces = gripCost(parseAlgOrEmpty("R U R' U R U2 R'"), m);
+  CHECK(slices <= faces * 1.25);
+  CHECK(slices >= faces * 0.75);
+}
+
+// Written R2 (clockwise, strict notation), the half turn after the x takes
+// the thumb from up past far up: the plan starts it far down and regrips
+// once, which no fair cost of x makes up for (ruling R9). Kept as a known
+// failure: if it starts passing, this tag fails and should go.
+TEST_CASE("x R2 F R ... as written costs more than its fixed frame",
+          "[grips][!shouldfail]") {
+  GripModel m = standardGripModel();
+  Alg rotated = parseAlgOrEmpty("x R2 F R F' R U2 r' U r U2 x'");
+  CHECK(gripCost(rotated, m) <= gripCost(fixedFrame(rotated), m));
+}

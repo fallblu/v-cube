@@ -468,6 +468,7 @@ private slots:
   void f2lLearnAndTimed();
   void f2lEoToggleSwitchesStore();
   void f2lEoFromOldSetting();
+  void algLabMoveSetFromOldSetting();
   void todayCountsBothF2LStores();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
@@ -1651,6 +1652,57 @@ void GuiTest::f2lEoFromOldSetting() {
   QSettings q;
   q.remove("f2l/eo");
   q.remove("f2l/method");
+}
+
+// The generator's old default, <U, R, F>, becomes <U, R, r, M> once; any
+// other saved move set, or <U, R, F> chosen after that, is kept.
+void GuiTest::algLabMoveSetFromOldSetting() {
+  struct Case {
+    QVariant saved;
+    bool upgraded;
+    const char *shown;
+  };
+  const std::vector<Case> cases = {{"U, R, F", false, "U, R, r, M"},
+                                   {QVariant(), false, "U, R, r, M"},
+                                   {"U, R, F2", false, "U, R, F2"},
+                                   {"U, R, D", false, "U, R, D"},
+                                   {"U, R, F", true, "U, R, F"}};
+  for (const auto &[saved, upgraded, shown] : cases) {
+    QSettings q;
+    q.remove("alglab/moveSet");
+    q.remove("alglab/moveSetUpgraded");
+    if (saved.isValid()) {
+      q.setValue("alglab/moveSet", saved);
+    }
+    if (upgraded) {
+      q.setValue("alglab/moveSetUpgraded", true);
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppData data(dir.path());
+    AlgLabPage fresh(settings_, data.library, data.lab);
+    bool found = false;
+    for (QComboBox *box : fresh.findChildren<QComboBox *>()) {
+      found = found || box->currentData().toString().mid(2) == QString(shown);
+    }
+    QVERIFY2(found, shown);
+    if (saved.isValid() || upgraded) {
+      QCOMPARE(QSettings().value("alglab/moveSet").toString(), QString(shown));
+    }
+    QVERIFY(QSettings().value("alglab/moveSetUpgraded").toBool());
+  }
+  // Chosen again after the upgrade, <U, R, F> stays.
+  {
+    QTemporaryDir dir;
+    AppData data(dir.path());
+    QSettings().setValue("alglab/moveSet", "U, R, F");
+    AlgLabPage again(settings_, data.library, data.lab);
+    QCOMPARE(QSettings().value("alglab/moveSet").toString(),
+             QString("U, R, F"));
+  }
+  QSettings q;
+  q.remove("alglab/moveSet");
+  q.remove("alglab/moveSetUpgraded");
 }
 
 void GuiTest::todayCountsBothF2LStores() {

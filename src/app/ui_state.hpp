@@ -186,8 +186,9 @@ inline Stored<QStringList> hiddenSessionColumns(const QString &key) {
 
 // Alg Lab's choices, kept as "alglab/<name>": source, case, tab, filter,
 // noRotations, maxHtm, statsCube, statsWindow (the Search tab), moveSet,
-// lengthMode, extra, maxLength, maxResults, generatorShown (the generator)
-// and scoreProfile (the profile the Score column uses).
+// moveSetUpgraded (the old default moveSet was replaced once), lengthMode,
+// extra, maxLength, maxResults, generatorShown (the generator) and scoreProfile
+// (the profile the Score column uses).
 inline Stored<QVariant> lab(const char *name, const QVariant &fallback = {}) {
   return {QStringLiteral("alglab/") + name, fallback};
 }

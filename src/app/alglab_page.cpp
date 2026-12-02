@@ -13,6 +13,22 @@ namespace {
 
 int diagramSize() { return scaledToText(kSmallDiagram); }
 
+// The generator's move set: wide moves and slices by default. The old
+// default, <U, R, F>, saved before there was a choice of wide moves and
+// slices, becomes the new one once; picked again later, it is kept.
+constexpr const char *kDefaultGenSet = "U, R, r, M";
+QString savedGenSet() {
+  auto set = saved::lab("moveSet", kDefaultGenSet);
+  auto upgraded = saved::lab("moveSetUpgraded", false);
+  if (!upgraded.get().toBool()) {
+    if (set.get().toString() == "U, R, F") {
+      set.set(QString(kDefaultGenSet));
+    }
+    upgraded.set(true);
+  }
+  return set.get().toString();
+}
+
 // The move-set drop-downs: each item holds its move set's text, "custom"
 // opens the dialog.
 enum class AnyMoves { Left, Offered }; // the filter's "Any moves" item
@@ -410,8 +426,7 @@ AlgLabPage::AlgLabPage(AppSettings &settings, AlgLibrary &library,
   restoreIndex(statsWindow_, "statsWindow");
   noRotations_->setChecked(saved::lab("noRotations", false).get().toBool());
   maxHtm_->setValue(saved::lab("maxHtm", 0).get().toInt());
-  if (auto s = MoveSet::parse(
-          saved::lab("moveSet", "U, R, F").get().toString().toStdString())) {
+  if (auto s = MoveSet::parse(savedGenSet().toStdString())) {
     genSet_ = *s;
   }
   QString filter = saved::lab("filter").get().toString();
