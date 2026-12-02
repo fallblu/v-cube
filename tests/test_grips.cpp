@@ -55,19 +55,26 @@ TEST_CASE("the sexy move and sune need no regrips", "[grips]") {
   CHECK(p.steps[0].after.right == 1);
   CHECK(p.total == Catch::Approx(4.0));
 
-  GripPlan sune = plan("R U R' U R U2 R'");
+  // U2' is the left index double flick, U2 the right one.
+  GripPlan sune = plan("R U R' U R U2' R'");
   CHECK(sune.regrips == 0);
   CHECK(sune.steps[5].trick >= 0);
   CHECK(tricks(sune)[5] == "left index double flick");
+  GripPlan right = plan("R U R' U R U2 R'");
+  CHECK(right.regrips == 0);
+  CHECK(tricks(right)[5] == "right index double flick");
 }
 
-TEST_CASE("T perm: F from the top after R', F' with the thumb", "[grips]") {
+TEST_CASE("T perm: F from the top after R', F' with a right push", "[grips]") {
   GripPlan p = plan("R U R' U' R' F R2 U' R' U' R U R' F'");
-  CHECK(p.regrips == 0);
   auto t = tricks(p);
   CHECK(t[5] == "right index push from the top");
   CHECK(t[6] == "right wrist up");
-  CHECK(t[13] == "right thumb push");
+  // The thumb from home, or the index with the thumb down after a hidden
+  // regrip: the same cost.
+  CHECK((t[13] == "right thumb push" || t[13] == "right index push"));
+  CHECK(p.regrips <= 1);
+  CHECK(p.total == Catch::Approx(15.1));
   CHECK(p.untricked == 0);
 }
 
@@ -80,9 +87,9 @@ TEST_CASE("R2-heavy algs start with the thumb down or up", "[grips]") {
 
 TEST_CASE("the standard profile turns F and B from above and below",
           "[grips]") {
-  // Thumb up after R: the ring finger turns F2 from below, both times, with
-  // the left ring finger on D' and D while the right thumb is down.
-  GripPlan p = plan("U' R2 D' R U' R F2 R' U R F2 R2 D R2");
+  // Thumb up after R: the ring finger flicks F2' from below, both times,
+  // with the left ring finger on D' and D while the right thumb is down.
+  GripPlan p = plan("U' R2' D' R U' R F2' R' U R F2' R2' D R2");
   CHECK(p.regrips == 0);
   CHECK(p.untricked == 0);
   CHECK(p.start == Grip{1, 0});
@@ -99,18 +106,22 @@ TEST_CASE("the standard profile turns F and B from above and below",
   auto b = tricks(plan("R B2 R' U R' B' R"));
   CHECK(b[1] == "right index double flick");
   CHECK(b[5] == "right ring flick");
-  CHECK(tricks(plan("R' B2 R"))[1] == "right ring double flick");
+  CHECK(tricks(plan("R' B2' R"))[1] == "right ring double flick");
 
-  // No thumb double pushes, no ring pulls on B from home.
+  // No thumb double pushes, no ring pulls on B from home, M with either
+  // ring finger.
+  bool leftM = false;
   for (const GripTrick &k : standardGripModel().tricks) {
-    CHECK_FALSE((k.move == "F2" && k.finger == Finger::Thumb));
+    CHECK_FALSE((k.move.starts_with("F2") && k.finger == Finger::Thumb));
     if (k.move[0] == 'B') {
       CHECK_FALSE((k.from & gripBit(0)));
     }
     if (k.move[0] == 'M') {
-      CHECK(k.hand == Hand::Right);
+      CHECK(k.finger == Finger::Ring);
+      leftM = leftM || k.hand == Hand::Left;
     }
   }
+  CHECK(leftM);
 }
 
 TEST_CASE("F R U R' U' F' starts with the thumb down", "[grips]") {
@@ -120,7 +131,7 @@ TEST_CASE("F R U R' U' F' starts with the thumb down", "[grips]") {
   auto t = tricks(p);
   CHECK(t[0] == "right index push from the top");
   CHECK(t[4] == "left index flick");
-  CHECK(t[5] == "right thumb push");
+  CHECK(t[5] == "right index push");
   CHECK(p.steps[5].before.right == -1);
 }
 
@@ -173,6 +184,11 @@ TEST_CASE("forced tricks and the options for each move", "[grips]") {
 
 TEST_CASE("moves with no trick, rotations and turned-off tricks", "[grips]") {
   GripModel m = standardGripModel();
+  for (auto &t : m.tricks) {
+    if (t.move == "E") {
+      t.on = false;
+    }
+  }
   GripPlan p = planGrips(parseAlgOrEmpty("R E R'"), m).plan;
   CHECK(p.untricked == 1);
   CHECK(p.steps[1].trick == -1);
@@ -198,7 +214,9 @@ TEST_CASE("moves with no trick, rotations and turned-off tricks", "[grips]") {
 }
 
 TEST_CASE("x is a right wrist turn, not a regrip of both hands", "[grips]") {
-  GripPlan p = plan("x R2 F R F' R U2 r' U r U2 x'");
+  // R2' after x: the thumb goes up and back down. (Written R2, the half
+  // turn is clockwise and the thumb has to start lower.)
+  GripPlan p = plan("x R2' F R F' R U2 r' U r U2 x'");
   CHECK(tricks(p)[0] == "right wrist");
   CHECK(p.steps[0].before.right == 0);
   CHECK(p.steps[0].after.right == 1);
@@ -241,4 +259,58 @@ TEST_CASE("the plan as text", "[grips]") {
   CHECK(text.rfind("Start: right thumb home, left thumb home\n", 0) == 0);
   CHECK(text.find("R   right wrist (right thumb up)\n") != std::string::npos);
   CHECK(text.find("U   right index flick\n") != std::string::npos);
+}
+
+TEST_CASE("F' has a right index push with the thumb down", "[grips]") {
+  GripModel m = standardGripModel();
+  GripResult r =
+      planGrips(parseAlgOrEmpty("r' D' F r U' r' F' D r2 U r' U' r' F r F'"), m,
+                {}, true);
+  REQUIRE(r.options.size() > 6);
+  bool push = false;
+  for (const GripOption &o : r.options[6]) {
+    push = push || (o.trick >= 0 &&
+                    trickText(m.tricks[static_cast<std::size_t>(o.trick)]) ==
+                        "right index push");
+  }
+  CHECK(push);
+}
+
+TEST_CASE("half turns are turned the way they are written", "[grips]") {
+  GripModel m = standardGripModel();
+  auto trick = [&](const GripPlan &p, std::size_t i) -> const GripTrick & {
+    REQUIRE(p.steps[i].trick >= 0);
+    return m.tricks[static_cast<std::size_t>(p.steps[i].trick)];
+  };
+  CHECK(trick(plan("R2"), 0).turn == 2);
+  CHECK(trick(plan("R2'"), 0).turn == -2);
+  CHECK(trick(plan("R U R' U R U2' R'"), 5).hand == Hand::Left);
+  CHECK(trick(plan("R3"), 0).move == "R3");
+  CHECK(trick(plan("R3'"), 0).move == "R3'");
+  // R3 is three quarters of the wrist, from the thumb down or far down.
+  GripPlan r3 = plan("R3");
+  CHECK(r3.steps[0].before.right < 0);
+  CHECK(r3.steps[0].after.right == r3.steps[0].before.right + 3);
+}
+
+TEST_CASE("every slice and wide move has a trick", "[grips]") {
+  for (const char *a :
+       {"M",   "M'",  "M2",  "M2'", "S",   "S'",  "S2",  "S2'", "E",
+        "E'",  "E2",  "E2'", "u",   "u'",  "u2",  "u2'", "d",   "d'",
+        "d2",  "d2'", "f",   "f'",  "f2",  "f2'", "b",   "b'",  "b2",
+        "b2'", "l",   "l'",  "l2",  "l2'", "r2'", "L2'", "U2'", "D2'",
+        "F2'", "B2'", "x2'", "y2'", "z2'", "L3",  "L3'"}) {
+    INFO(a);
+    CHECK(plan(a).untricked == 0);
+  }
+}
+
+TEST_CASE("the user's algs have a trick for every move", "[grips]") {
+  for (const char *a :
+       {"R2 U R U R' U' R3 U' R' U R'", "R U R' U R' U' R2 U' R' U R' U R",
+        "x R2 F R F' R U2 r' U r U2 x'",
+        "r' D' F r U' r' F' D r2 U r' U' r' F r F'"}) {
+    INFO(a);
+    CHECK(plan(a).untricked == 0);
+  }
 }

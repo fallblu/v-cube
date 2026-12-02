@@ -136,6 +136,9 @@ GripModel standardGripModel() {
     t.cost = cost;
     m.tricks.push_back(std::move(t));
   };
+  // Half turns are directed, as written: R2 is clockwise, R2'
+  // counterclockwise. A wrist half turn takes the thumb two steps that way;
+  // a finger's double flick, push or pull turns the way its single one does.
   // U layer: flicks and pushes.
   add("U", H::Right, F::Index, "flick", hm | up, 0, 1.0);
   add("U", H::Left, F::Index, "push", hm, 0, 1.0);
@@ -143,38 +146,51 @@ GripModel standardGripModel() {
   add("U'", H::Right, F::Index, "push", dn, 0, 1.3);
   add("U'", H::Right, F::Index, "push", hm, 0, 1.7);
   add("U2", H::Right, F::Index, "double flick", hm, 0, 1.5);
-  add("U2", H::Left, F::Index, "double flick", hm, 0, 1.5);
-  // R layer: the right wrist.
+  add("U2'", H::Left, F::Index, "double flick", hm, 0, 1.5);
+  // R layer: the right wrist. R3 and R3' are three quarters of it, from
+  // the thumb as far the other way as the grips go.
   add("R", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.0);
   add("R'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.0);
   add("R2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.5);
-  add("R2", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.5);
+  add("R2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.5);
+  add("R3", H::Right, F::Wrist, "three quarters", fd | dn, 3, 2.4);
+  add("R3'", H::Right, F::Wrist, "three quarters", up | fu, -3, 2.4);
   // L layer: the left wrist (L moves the left thumb down).
   add("L", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.3);
   add("L'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.3);
   add("L2", H::Left, F::Wrist, "down", hm | up | fu, -2, 1.9);
-  add("L2", H::Left, F::Wrist, "up", fd | dn | hm, 2, 1.9);
-  // D layer: ring fingers, from home.
+  add("L2'", H::Left, F::Wrist, "up", fd | dn | hm, 2, 1.9);
+  add("L3", H::Left, F::Wrist, "three quarters", up | fu, -3, 3.0);
+  add("L3'", H::Left, F::Wrist, "three quarters", fd | dn, 3, 3.0);
+  // D layer: ring fingers, from home. A left ring pull turns D and a right
+  // one D', so their doubles are D2 and D2'.
   add("D", H::Left, F::Ring, "pull", hm, 0, 1.0);
   add("D", H::Right, F::Ring, "push", hm, 0, 1.7);
   add("D'", H::Right, F::Ring, "pull", hm, 0, 1.3);
   add("D'", H::Left, F::Ring, "push", hm, 0, 1.3);
-  add("D2", H::Right, F::Ring, "double pull", hm, 0, 1.5);
+  add("D2", H::Left, F::Ring, "double pull", hm, 0, 1.5);
+  add("D2'", H::Right, F::Ring, "double pull", hm, 0, 1.5);
   // F layer: the index from the top with the thumb down, the ring finger
-  // from below with the thumb up, a thumb from the front at home.
+  // from below with the thumb up, a thumb from the front at home. The half
+  // turns go each finger's natural way: the right index pushes F from the
+  // top (F2), the left index pushes F' from the top and the right ring
+  // finger flicks F' from below (F2').
   add("F", H::Right, F::Index, "push from the top", dn, 0, 1.0);
   add("F", H::Right, F::Ring, "push", up, 0, 1.3);
   add("F", H::Left, F::Thumb, "push", hm, 0, 1.7);
   add("F", H::Right, F::Index, "reach over the top", hm, 0, 2.2);
+  add("F'", H::Right, F::Index, "push", dn, 0, 1.2);
   add("F'", H::Left, F::Index, "push from the top", dn, 0, 1.3);
   add("F'", H::Right, F::Ring, "flick", up, 0, 1.3);
   add("F'", H::Right, F::Thumb, "push", dn, 0, 1.3);
   add("F'", H::Right, F::Thumb, "push", hm, 0, 1.6);
-  add("F2", H::Right, F::Ring, "double flick", up, 0, 1.5);
   add("F2", H::Right, F::Index, "double push from the top", dn, 0, 1.5);
-  add("F2", H::Left, F::Index, "double push from the top", dn, 0, 1.5);
+  add("F2'", H::Right, F::Ring, "double flick", up, 0, 1.5);
+  add("F2'", H::Left, F::Index, "double push from the top", dn, 0, 1.5);
   // B layer: the index from below with the thumb up, the ring finger from
-  // the top with the thumb down.
+  // the top with the thumb down. The half turns go each finger's natural
+  // way: the right index flicks B (B2), the right ring finger and the left
+  // index flick B' (B2').
   add("B", H::Right, F::Index, "flick", up, 0, 1.3);
   add("B", H::Right, F::Ring, "push", dn, 0, 1.7);
   add("B", H::Left, F::Index, "push", up, 0, 1.3);
@@ -182,20 +198,48 @@ GripModel standardGripModel() {
   add("B'", H::Right, F::Index, "push", up, 0, 1.7);
   add("B'", H::Left, F::Index, "flick", up, 0, 1.3);
   add("B2", H::Right, F::Index, "double flick", up, 0, 1.5);
-  add("B2", H::Right, F::Ring, "double flick", dn, 0, 1.5);
-  add("B2", H::Left, F::Index, "double flick", up, 0, 1.5);
+  add("B2'", H::Right, F::Ring, "double flick", dn, 0, 1.5);
+  add("B2'", H::Left, F::Index, "double flick", up, 0, 1.5);
+  // Wide U, D, F and B turns: as the face, a little heavier.
+  for (std::size_t i = 0, n = m.tricks.size(); i < n; ++i) {
+    GripTrick t = m.tricks[i];
+    if (t.move[0] == 'U' || t.move[0] == 'D' || t.move[0] == 'F' ||
+        t.move[0] == 'B') {
+      t.move[0] = static_cast<char>(t.move[0] - 'A' + 'a');
+      t.cost += 0.3;
+      m.tricks.push_back(std::move(t));
+    }
+  }
   // Wide R and L turns: the wrist, as R and L.
   add("r", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.2);
   add("r'", H::Right, F::Wrist, "", dn | hm | up | fu, -1, 1.2);
   add("r2", H::Right, F::Wrist, "up", fd | dn | hm, 2, 1.8);
-  add("r2", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.8);
+  add("r2'", H::Right, F::Wrist, "down", hm | up | fu, -2, 1.8);
   add("l", H::Left, F::Wrist, "", dn | hm | up | fu, -1, 1.6);
   add("l'", H::Left, F::Wrist, "", fd | dn | hm | up, 1, 1.6);
-  add("l2", H::Left, F::Wrist, "", hm | up | fu, -2, 2.3);
-  // M slice: the right ring finger.
-  add("M'", H::Right, F::Ring, "push", hm, 0, 1.4);
-  add("M", H::Right, F::Ring, "pull", hm, 0, 1.6);
-  add("M2", H::Right, F::Ring, "double push", hm, 0, 2.0);
+  add("l2", H::Left, F::Wrist, "down", hm | up | fu, -2, 2.2);
+  add("l2'", H::Left, F::Wrist, "up", fd | dn | hm, 2, 2.2);
+  // M slice: a ring finger from below, the right one from home or up, the
+  // left from home or down. A push turns M', a pull M.
+  add("M'", H::Right, F::Ring, "push", hm | up, 0, 1.4);
+  add("M", H::Right, F::Ring, "pull", hm | up, 0, 1.6);
+  add("M2'", H::Right, F::Ring, "double push", hm | up, 0, 2.0);
+  add("M2", H::Right, F::Ring, "double pull", hm | up, 0, 2.2);
+  add("M'", H::Left, F::Ring, "push", hm | dn, 0, 1.6);
+  add("M", H::Left, F::Ring, "pull", hm | dn, 0, 1.8);
+  add("M2'", H::Left, F::Ring, "double push", hm | dn, 0, 2.2);
+  add("M2", H::Left, F::Ring, "double pull", hm | dn, 0, 2.4);
+  // S slice: the right ring finger pushes S with the thumb down, the left
+  // index flicks S'.
+  add("S", H::Right, F::Ring, "push", dn, 0, 1.6);
+  add("S'", H::Left, F::Index, "flick", hm, 0, 1.5);
+  add("S2", H::Right, F::Ring, "double push", dn, 0, 2.2);
+  add("S2'", H::Left, F::Index, "double flick", hm, 0, 2.1);
+  // E slice: ring finger pulls, as D (left, E) and D' (right, E').
+  add("E", H::Left, F::Ring, "pull", hm, 0, 1.5);
+  add("E'", H::Right, F::Ring, "pull", hm, 0, 1.6);
+  add("E2", H::Left, F::Ring, "double pull", hm, 0, 2.1);
+  add("E2'", H::Right, F::Ring, "double pull", hm, 0, 2.1);
   // x rotations with one wrist, as r and l: the other hand lets go and
   // takes the cube again home.
   add("x", H::Right, F::Wrist, "", fd | dn | hm | up, 1, 1.2);
@@ -216,7 +260,7 @@ GripModel standardGripModel() {
     add(r, H::Both, F::Hands, "regrip", kAnyGrip, 0, c);
     m.tricks.back().reset = true;
   }
-  for (const char *r : {"x2", "y2", "z2"}) {
+  for (const char *r : {"x2", "x2'", "y2", "y2'", "z2", "z2'"}) {
     double c = r[0] == 'y' ? 2.2 : r[0] == 'x' ? 2.6 : 3.0;
     add(r, H::Both, F::Hands, "regrip", kAnyGrip, 0, c);
     m.tricks.back().reset = true;

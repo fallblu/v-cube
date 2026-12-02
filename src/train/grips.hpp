@@ -81,8 +81,10 @@ struct GripModel {
 
 // v-cube's standard two-handed catalogue: flicks, pushes and pulls, wrist
 // turns, ring-finger D moves, F and B moves from above with the thumb down
-// and from below with the thumb up, x rotations with one wrist and every
-// rotation as a regrip of both hands.
+// and from below with the thumb up, slices and wide moves, x rotations with
+// one wrist and every rotation as a regrip of both hands. Half turns are
+// directed (R2 thumb up, R2' thumb down; U2 right, U2' left) and R3, R3',
+// L3 and L3' are three quarters of a wrist.
 GripModel standardGripModel();
 
 struct Grip {
