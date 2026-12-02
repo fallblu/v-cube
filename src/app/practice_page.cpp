@@ -365,6 +365,8 @@ QString PracticePage::playLink(const Alg &alg, const QString &text) {
 
 void PracticePage::useStore(PracticeStore &store) {
   store_ = &store;
+  undo_ = {}; // its grades were in the other store
+  lastCard_.clear();
   if (list_) {
     list_->setData(store.data);
   }

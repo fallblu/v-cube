@@ -1556,6 +1556,36 @@ void GuiTest::f2lEoToggleSwitchesStore() {
   QVERIFY(f2l->data() == onDisk("f2l-noeo.json"));
   box->click();
   QVERIFY(f2l->data() == onDisk("f2l.json"));
+
+  // Undo is of the store the grade went to: after a toggle there is
+  // nothing to take back, and neither store changes.
+  if (f2l->phase() == Phase::Idle) {
+    QTest::keyClick(window_.get(), Qt::Key_Space);
+  }
+  QCOMPARE(f2l->phase(), Phase::Solving);
+  QVERIFY(f2l->graded());
+  const std::string graded = f2l->currentCard();
+  {
+    const std::vector<Alg> chosen = f2l->chosenSolutions(graded);
+    QVERIFY(!chosen.empty());
+    const std::optional<Alg> here = chosenFor(f2l->startState(), *f2l->target(),
+                                              chosen.front(), f2l->config());
+    QVERIFY(here);
+    typeMoves(*here);
+  }
+  QCOMPARE(f2l->phase(), Phase::Done);
+  QVERIFY(f2l->grade() == Grade::Good);
+  const PracticeData eoAfterGrade = f2l->data();
+  box->click();
+  const PracticeData noEoBeforeUndo = f2l->data();
+  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
+  QVERIFY(f2l->data() == noEoBeforeUndo);
+  QVERIFY(!f2l->data().cards.contains(graded) ||
+          f2l->data().cards.at(graded).attempts.empty());
+  box->click();
+  QVERIFY(f2l->data() == eoAfterGrade);
+  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
+  QVERIFY(f2l->data() == eoAfterGrade); // gone with the toggle
   // The choice is kept for the next start, in place of the old one.
   QSettings q;
   QVERIFY(q.value("f2l/eo").toBool());
