@@ -72,6 +72,10 @@ std::string withAufBefore(const std::string &alg, int before);
 // reads as a written AUF). Empty for none.
 std::string aufBeforeText(std::string_view alg, int before);
 
+// A U turn written as a note of its own before an alg, with a space after
+// it: "(U2) ", or empty for none.
+std::string aufNote(int quarters);
+
 // Text of a U turn by `quarters` ("", "U", "U2", "U'").
 std::string aufText(int quarters);
 

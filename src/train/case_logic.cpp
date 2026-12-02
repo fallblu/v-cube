@@ -223,11 +223,7 @@ std::string withAufs(const std::string &alg, AufFit fit) {
   // it otherwise.
   std::string_view text = std::string_view(alg).substr(0, movesEnd(alg));
   std::string_view comment = std::string_view(alg).substr(text.size());
-  std::string out;
-  if (!aufText(fit.before).empty()) {
-    out += "(" + aufText(fit.before) + ") ";
-  }
-  out += trim(text);
+  std::string out = aufNote(fit.before) + trim(text);
   if (!aufText(fit.after).empty()) {
     out += " (" + aufText(fit.after) + ")";
   }
@@ -248,7 +244,12 @@ std::string aufBeforeText(std::string_view alg, int before) {
       return auf + " ";
     }
   }
-  return "(" + auf + ") ";
+  return aufNote(before);
+}
+
+std::string aufNote(int quarters) {
+  std::string auf = aufText(quarters);
+  return auf.empty() ? auf : "(" + auf + ") ";
 }
 
 std::string withAufBefore(const std::string &alg, int before) {

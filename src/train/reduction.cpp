@@ -165,7 +165,7 @@ std::vector<ViewAlg> algsFor(const AlgSet &set, const CaseGroup &group,
         alg.auf = aufBeforeText(text, fit->before);
         alg.text = withAufs(text, AufFit{});
       } else {
-        alg.auf = fit->before == 0 ? "" : "(" + aufText(fit->before) + ") ";
+        alg.auf = aufNote(fit->before);
         alg.text = withAufs(text, AufFit{0, fit->after});
       }
     }
