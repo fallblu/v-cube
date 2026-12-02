@@ -423,9 +423,9 @@ names (`"v-cube.eocross"`, `"v-cube.f2l"`). Such a file is moved to
 the tries of the method `cfop` are moved to `f2l-noeo.json` the first time
 they are read. The tries of the last-slot methods (`zz-1`, `cfop-1`) are
 dropped, and the backup of that day keeps them. Cards and Untimed solves
-stay in `f2l.json`, as with EO. The file of the removed last-slot mode, if
-you have one, is no longer read or written; it stays in the folder, and in
-the backups.
+stay in `f2l.json`, as with EO. The file of the removed last-slot mode
+(TSLE), `tsle.json`, if you have one, is no longer read or written; it
+stays in the folder, and in the backups, and is safe to delete.
 
 The modes' choices are in the settings file under `[eocross]` and `[f2l]`:
 `tab` (`learn`, `inspection`, `untimed` or `timed`) and `physical` in each,
