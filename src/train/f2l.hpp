@@ -29,7 +29,7 @@ struct F2LConfig {
   // Every edge is oriented for the F/B axis and stays so (ZZ): solutions
   // never use quarter turns of F or B, or wide turns.
   bool eo = true;
-  // F2L - 1: one slot is left for the last-slot step (ZZ-CT's TSLE)...
+  // F2L - 1: one slot is left for the last-slot step...
   bool lastSlot = true;
   // ...which may be any of these (by Slot: FR, FL, BL, BR).
   std::array<bool, kSlots> lsSlots{true, true, false, false};

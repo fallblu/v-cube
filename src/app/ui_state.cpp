@@ -35,11 +35,10 @@ void removeObsolete() {
        {"window/tab", "window/focus", "trainer/virtual", "trainer/showScramble",
         "timer/virtual", "timer/cubeMode", "scramble/type", "scramble/showAlgs",
         "virtual/scrambleType", "virtual/showAlgs", "ui/view/virtual",
-        // The drills EO Cross, F2L and TSLE had before their Learn and
+        // The drills EO Cross and F2L had before their Learn and
         // Timed tabs.
         "eocross/drill", "eocross/bad", "eocross/axes", "eocross/limit",
-        "f2l/drill", "f2l/stage", "f2l/slot", "f2l/context", "tsle/drill",
-        "tsle/allCases", "tsle/slot"}) {
+        "f2l/drill", "f2l/stage", "f2l/slot", "f2l/context"}) {
     q.remove(key);
   }
 }

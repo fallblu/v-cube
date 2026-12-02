@@ -25,7 +25,7 @@ class HintBar;
 
 // What is waiting and what was done, across the modes: each alg set's
 // reviews due and new cases left in Learn, the same for the cards of F2L
-// and TSLE mode, the practice streak, and the
+// mode, the practice streak, and the
 // solves and time per mode today and over the last 7 days. One button says
 // what to do next (review what is due, else learn new cases); Up and Down
 // pick a row, Enter opens it, R reviews every set and Space does the next
@@ -37,7 +37,7 @@ public:
   using CardPool = std::function<std::vector<std::string>()>;
 
   TodayPage(AppSettings &settings, const AppData &appData, CardPool f2lPool,
-            CardPool tslePool, QWidget *parent = nullptr);
+            QWidget *parent = nullptr);
 
   // Learn's due reviews (and learning steps) and the new cases left today,
   // over every set, for the sidebar.
@@ -55,7 +55,7 @@ public:
 signals:
   // A set was double-clicked: learn it.
   void learnSetRequested(const QString &setId);
-  // The cards of a practice mode (F2L, TSLE) were asked for: its Learn
+  // The cards of a practice mode (F2L) was asked for: its Learn
   // tab, one unit at a time.
   void practiceRequested(AppMode::Id mode);
 
@@ -68,7 +68,6 @@ private:
   // refresh opens no file and sees what was just recorded.
   const AppData &data_;
   CardPool f2lPool_;
-  CardPool tslePool_;
   QLabel *streakLabel_ = nullptr;
   QPushButton *next_ = nullptr;
   QLabel *nextNote_ = nullptr;

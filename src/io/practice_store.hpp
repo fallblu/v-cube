@@ -14,8 +14,8 @@
 
 namespace vcube {
 
-// What EO Cross, F2L and TSLE mode keep (see practice.hpp), one JSON file
-// per mode: eocross.json, f2l.json and tsle.json in the data folder.
+// What EO Cross and F2L mode keep (see practice.hpp), one JSON file
+// per mode: eocross.json and f2l.json in the data folder.
 //
 // {"format": "v-cube.practice", "version": 1,
 //  "cards": {"cases": {"URF1-UB0": {"card": {...}, "attempts": [...]}}},
@@ -70,14 +70,11 @@ private:
   mutable PracticeJsonCache cache_;
 };
 
-// The three modes kept other files under the same names before they had
-// Learn and Timed tabs ("v-cube.eocross", "v-cube.f2l", "v-cube.tsle").
+// The modes kept other files under the same names before they had
+// Learn and Timed tabs ("v-cube.eocross", "v-cube.f2l").
 // Such a file at `path` is moved into a "deleted" folder beside it, so
 // that the mode starts afresh; what it held is returned (an empty object
-// when there was none), for the OCLL algs TSLE carries over.
+// when there was none).
 QJsonObject removeOldPracticeFile(const QString &path);
-// The OCLL algs changed from the default ones in an old TSLE file, as
-// notes ("ocll/<id>").
-std::map<std::string, std::string> oldOcllNotes(const QJsonObject &oldFile);
 
 } // namespace vcube

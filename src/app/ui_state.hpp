@@ -192,11 +192,11 @@ inline Stored<QVariant> lab(const char *name, const QVariant &fallback = {}) {
   return {QStringLiteral("alglab/") + name, fallback};
 }
 
-// The choices of EO Cross, F2L and TSLE mode, kept as "<mode>/<name>" (mode
-// "eocross", "f2l" or "tsle"). Every one has tab (0 Learn, 1 Timed), scope
+// The choices of EO Cross and F2L mode, kept as "<mode>/<name>" (mode
+// "eocross" or "f2l"). Every one has tab (0 Learn, 1 Timed), scope
 // (Learn's: 0 one unit, 1 the whole step) and physical (Timed's cube);
 // each mode adds its own (EO Cross: step, blind; F2L: method, leave,
-// dMoves, halfFB, wide; TSLE: slots).
+// dMoves, halfFB, wide).
 inline Stored<QVariant> practice(const QString &mode, const char *name,
                                  const QVariant &fallback = {}) {
   return {mode + "/" + name, fallback};

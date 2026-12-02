@@ -9,8 +9,8 @@
 
 namespace vcube {
 
-// What the keys of a practice mode's tabs that aren't timed do (EO Cross,
-// F2L and TSLE; the Timed tab's are DrillFlow's), as a pure function of
+// What the keys of a practice mode's tabs that aren't timed do (EO Cross
+// and F2L; the Timed tab's are DrillFlow's), as a pure function of
 // where the tab is: the page passes a key and the state in and does what
 // key() returns. The page's key hints are worked out from the same state
 // (untimedKeys()), so that the keys and their hints can't drift apart.

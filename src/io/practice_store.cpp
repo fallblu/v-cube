@@ -130,8 +130,7 @@ QJsonObject removeOldPracticeFile(const QString &path) {
   const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
   file.close();
   const QString format = o.value("format").toString();
-  if (format != "v-cube.eocross" && format != "v-cube.f2l" &&
-      format != "v-cube.tsle") {
+  if (format != "v-cube.eocross" && format != "v-cube.f2l") {
     return {};
   }
   // Kept beside the data rather than removed, so that what the mode held
@@ -140,17 +139,6 @@ QJsonObject removeOldPracticeFile(const QString &path) {
   moveToDeleted(path, QFileInfo(path).dir().filePath(kDeletedFolder),
                 QDateTime::currentDateTime());
   return o;
-}
-
-std::map<std::string, std::string> oldOcllNotes(const QJsonObject &oldFile) {
-  std::map<std::string, std::string> notes;
-  const QJsonObject ocll = oldFile.value("ocll").toObject();
-  for (auto it = ocll.begin(); it != ocll.end(); ++it) {
-    if (!it.value().toString().isEmpty()) {
-      notes["ocll/" + ss(it.key())] = ss(it.value().toString());
-    }
-  }
-  return notes;
 }
 
 } // namespace vcube

@@ -18,7 +18,7 @@ namespace vcube {
 
 // The data files the modes share, in the data folder: the alg sets and
 // their progress, the timer sessions, the untimed solves and the move
-// counts, Alg Lab's file, and the files EO Cross, F2L and TSLE each keep
+// counts, Alg Lab's file, and the files EO Cross and F2L each keep
 // (see PracticeStore).
 class AppData {
 public:
@@ -50,7 +50,6 @@ public:
   AlgLabStore lab;
   PracticeStore eoCross;
   PracticeStore f2l;
-  PracticeStore tsle;
 
 private:
   QString dataDir_;
@@ -67,10 +66,9 @@ struct ActivityMode {
     Untimed,
     MoveCount,
     EoCross,
-    F2L,
-    Tsle
+    F2L
   };
-  static constexpr int Count = Tsle + 1;
+  static constexpr int Count = F2L + 1;
 };
 
 // Everything done in the modes at or after `since` (Unix seconds), as the

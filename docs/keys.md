@@ -10,7 +10,7 @@ A key only reaches the mode's page when no text field or dialog has the keyboard
 
 | Key | Action |
 | --- | --- |
-| Ctrl+1 … Ctrl+9, Ctrl+- | Learn, Drill, Library, Alg Lab, Timed, Untimed, Move Count, EO Cross, F2L, TSLE, in the sidebar's order (not while a solve or inspection is running) |
+| Ctrl+1 … Ctrl+9 | Learn, Drill, Library, Alg Lab, Timed, Untimed, Move Count, EO Cross, F2L, in the sidebar's order (not while a solve or inspection is running) |
 | Ctrl+0 | Today |
 | Ctrl+K | command list: type part of any menu command or of a choice on the page (alg set, session, scramble type, cube, view, ...), then Enter |
 | F1 | show or hide the keyboard controls |
@@ -26,7 +26,7 @@ A key only reaches the mode's page when no text field or dialog has the keyboard
 
 ## Turning keys
 
-The virtual cube (Learn, Drill on the virtual cube, the Solves modes' virtual sessions, EO Cross, F2L, TSLE, Alg Lab's virtual test sessions) is turned with cstimer's face keys. Shift and a face key turns the wide layer, e.g. Shift+I is `r` and Shift+G is `f'`. Remap them in Settings > Cube and keys: select a row and **Change** its key or move, or **Add** one. A turning key may be held with Shift but not Ctrl or Alt; the digits, arrows, function keys and the modes' own keys can't be bound.
+The virtual cube (Learn, Drill on the virtual cube, the Solves modes' virtual sessions, EO Cross, F2L, Alg Lab's virtual test sessions) is turned with cstimer's face keys. Shift and a face key turns the wide layer, e.g. Shift+I is `r` and Shift+G is `f'`. Remap them in Settings > Cube and keys: select a row and **Change** its key or move, or **Add** one. A turning key may be held with Shift but not Ctrl or Alt; the digits, arrows, function keys and the modes' own keys can't be bound.
 
 | Key | Move | Key | Move | Key | Move | Key | Move |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ In the solve review (Alt+R, or double-click a solve):
 
 ## EO Cross
 
-EO Cross, F2L and TSLE share their keys. EO Cross has the Inspection, Untimed and Timed tabs; F2L and TSLE Learn, Untimed and Timed. Timed is timed as Drill is.
+EO Cross and F2L share their keys. EO Cross has the Inspection, Untimed and Timed tabs; F2L has Learn, Untimed and Timed. Timed is timed as Drill is.
 
 | When | Key | Action |
 | --- | --- | --- |
@@ -273,42 +273,6 @@ The list beside the cube, on the Inspection tab: your plans by step, with how ma
 
 The list beside the cube, on the Learn tab: the pair cases by where the corner and edge are, seen for the front-right slot, each for the front slots and for the back ones. Each is a card: new ones come in a few a day, and you choose the solutions you'll use when one does. A try is Good when it is one of them or as cheap. Double-click a case to practise it, ungraded. On the Untimed tab: your untimed F2L solves, with how many, their moves lately and how much they cost over the cheapest way found.
 
-## TSLE
-
-| When | Key | Action |
-| --- | --- | --- |
-| Learn, a new case | Enter | show its solution on the cube, which is then put back to do it |
-| Learn, a new case | turning keys | do it: the case then comes back in a minute, to do from memory |
-| Learn, a new case | Space | skip the showing: the case is known |
-| solving | turning keys | any turn; the solve ends by itself when it is done |
-| solving | Shift+Space | give up (Backspace instead, if Settings > Drill says so) |
-| solving | Esc | start again |
-| solving | Tab | a hint: the best step from here (a card is then graded Again) |
-| Learn or Untimed, afterwards | Space | next |
-| Learn or Untimed, afterwards | Enter | play the best solution from the start |
-| Learn or Untimed, afterwards | Tab | show or hide the details (click a solution there to play it) |
-| Learn or Untimed, afterwards | turning keys | turn the cube freely |
-| Untimed or Inspection, afterwards | Delete | delete the try |
-| Learn or Untimed, afterwards | Esc | the same state again; the try just made stays, the retry isn't recorded or graded |
-| Learn, after a card's try | 1-4 | change the grade: Again, Hard, Good, Easy |
-| Learn | Ctrl+Z | take back the last grade (up to 10) and do the case again |
-| Learn, nothing due | Space | look again, taking a card in its learning steps early |
-| Timed, virtual, before the solve | turning keys | rotations only |
-| Timed, virtual, before the solve | Space | arm the timer: the first face turn starts it (or hold Space and let go, if Settings > Timing and solves says so: Drill and practice Timed, timer start) |
-| Timed, virtual, solving | Space | stop now: a DNF unless the step is done (the timer stops by itself when it is) |
-| Timed, physical | hold Space, release | start the timer, once the scramble is done |
-| Timed, physical, solving | any key but Shift, Ctrl or Alt | stop the timer |
-| Timed, before or during the solve | Shift+Space | give up: a DNF (Backspace instead, if Settings > Drill says so) |
-| Timed, solving | Esc | cancel: nothing is recorded |
-| Timed, afterwards | Space | next, after a DNF too (Drill's "Space practises the case" doesn't apply: Esc tries the same state again) |
-| Timed, afterwards | Enter | play the best solution from the start |
-| Timed, afterwards | Tab | show or hide where the time went and the details |
-| Timed, afterwards | Backspace | make it a DNF, or not |
-| Timed, afterwards | Delete | delete the attempt |
-| Timed, afterwards | Esc | the same state again; the attempt just made stays, the retry isn't recorded |
-
-The list beside the cube, on the Learn tab: the cases by steps left (a step is a trigger, or the OCLL that ends a chain), drawn for the front-right slot with the edge at UF. A name gives the edge, the slot's corner place (N oriented, CW, CCW) and the twists at URF, UFL, ULB, UBR. Double-click a case to practise it, ungraded. On the Untimed tab: your untimed solves, with how many, their moves lately and how far over the best way they were.
-
 ## Alg Lab
 
 In the Search tab the list of algs takes the arrow keys while the case list doesn't have the keyboard. The other keys are for the Test tab.
@@ -338,7 +302,7 @@ The button at the top does what is next: review what is due, else learn new case
 
 | Key | Action |
 | --- | --- |
-| ↑ / ↓, Home / End | pick a set (or F2L or TSLE's cards) |
+| ↑ / ↓, Home / End | pick a set (or F2L's cards) |
 | Enter | open the set picked in Learn (with none picked, the button at the top) |
 | R | review every set's due cases together |
 | Space | the button at the top |

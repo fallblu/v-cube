@@ -24,7 +24,7 @@ namespace vcube {
 namespace {
 
 constexpr int kSetIdRole = Qt::UserRole;
-// A row of a practice mode's cards (F2L, TSLE): the mode, else -1.
+// A row of a practice mode's cards (F2L): the mode, else -1.
 // A practice mode's row keeps its mode here; a set's row has none.
 constexpr int kModeRole = Qt::UserRole + 1;
 
@@ -108,9 +108,9 @@ std::vector<std::string> learnPool(const AlgSet &set) {
 }
 
 TodayPage::TodayPage(AppSettings &settings, const AppData &appData,
-                     CardPool f2lPool, CardPool tslePool, QWidget *parent)
+                     CardPool f2lPool, QWidget *parent)
     : ModePage(parent), settings_(settings), data_(appData),
-      f2lPool_(std::move(f2lPool)), tslePool_(std::move(tslePool)) {
+      f2lPool_(std::move(f2lPool)) {
   auto *layout = new QVBoxLayout(this);
   auto *title = new QLabel(tr("Today"), this);
   setTextRole(title, TextRole::Display, true);
@@ -311,8 +311,8 @@ void TodayPage::refresh() {
   // Learn.
   auto due = dueBySet();
   int dueTotal = 0;
-  // The rows of the sets table: each set's, then the cards of F2L and TSLE
-  // mode, which come in by themselves.
+  // The rows of the sets table: each set's, then the cards of F2L mode,
+  // which come in by themselves.
   struct Row {
     QString setId;
     std::optional<AppMode::Id> mode; // the practice mode's; none for a set
@@ -337,9 +337,7 @@ void TodayPage::refresh() {
     const CardPool &pool;
   };
   for (const Practice &p :
-       {Practice{AppMode::F2L, tr("F2L pairs"), data_.f2l.data, f2lPool_},
-        Practice{AppMode::Tsle, tr("TSLE cases"), data_.tsle.data,
-                 tslePool_}}) {
+       {Practice{AppMode::F2L, tr("F2L pairs"), data_.f2l.data, f2lPool_}}) {
     const PracticeWaiting w = practiceWaiting(
         p.pool ? p.pool() : std::vector<std::string>{}, p.data.cards, unixNow(),
         localDayStart(), localDayEnd(), settings_.srs);
@@ -503,7 +501,6 @@ void TodayPage::refresh() {
       {ActivityMode::MoveCount, QT_TR_NOOP("Move Count (solves)")},
       {ActivityMode::EoCross, QT_TR_NOOP("EO Cross (solves)")},
       {ActivityMode::F2L, QT_TR_NOOP("F2L (cards and solves)")},
-      {ActivityMode::Tsle, QT_TR_NOOP("TSLE (cards and solves)")},
   };
   constexpr int kModeRows = static_cast<int>(std::size(modeRows));
   // The rows never change: they are made once, then written in place.

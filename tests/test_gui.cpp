@@ -37,7 +37,6 @@
 #include "app/timer_page.hpp"
 #include "app/today_page.hpp"
 #include "app/train_keys.hpp"
-#include "app/tsle_page.hpp"
 #include "app/ui_state.hpp"
 #include "app/ui_text.hpp"
 #include "app/untimed_page.hpp"
@@ -419,6 +418,7 @@ private slots:
   void initTestCase();
   void oddSettingsAreSetRight();
   void modesSwitch();
+  void modesAfterTsleRemoval();
   void layoutFitsHalfAScreen();
   void sidePanelHidesInANarrowWindow();
   void keyChipsAreClickable();
@@ -437,7 +437,6 @@ private slots:
   void profileCostsAreReadInTheLocale();
   void algMenuAfterAnEditOnItsWay();
   void f2lLearnAndTimed();
-  void tsleLearnAndTimed();
   void eoCrossLearnAndTimed();
   void practiceModesComeBackAsLeft();
   void practiceResultsAreWorded();
@@ -593,7 +592,7 @@ void GuiTest::modesSwitch() {
       page<LearnPage>(),   page<DrillPage>(),   page<LibraryPage>(),
       page<TimerPage>(),   page<UntimedPage>(), page<MoveCountPage>(),
       page<EoCrossPage>(), page<AlgLabPage>(),  page<F2LPage>(),
-      page<TslePage>(),    page<TodayPage>()};
+      page<TodayPage>()};
   for (AppMode::Id m : AppMode::sidebarOrder()) {
     QVERIFY2(switchTo(m, pages[static_cast<std::size_t>(m)]),
              qPrintable(AppMode::label(m)));
@@ -602,19 +601,36 @@ void GuiTest::modesSwitch() {
   // And back to the first, from the last.
   QVERIFY(switchTo(AppMode::Learn, pages[AppMode::Learn]));
 
-  // Practice is EO Cross, F2L, TSLE, at the end of the sidebar.
+  // Practice is EO Cross, F2L, at the end of the sidebar.
   const auto &order = AppMode::sidebarOrder();
-  QCOMPARE(order[order.size() - 3], AppMode::EoCross);
-  QCOMPARE(order[order.size() - 2], AppMode::F2L);
-  QCOMPARE(order[order.size() - 1], AppMode::Tsle);
+  QCOMPARE(order[order.size() - 2], AppMode::EoCross);
+  QCOMPARE(order[order.size() - 1], AppMode::F2L);
   QCOMPARE(AppMode::sidebarHeader(AppMode::EoCross), QString("PRACTICE"));
   QCOMPARE(AppMode::shortcut(AppMode::EoCross),
            QKeySequence(Qt::CTRL | Qt::Key_8));
-  QCOMPARE(AppMode::shortcut(AppMode::Tsle),
-           QKeySequence(Qt::CTRL | Qt::Key_Minus));
   // A window last left in the old Inspection mode opens in EO Cross.
   QCOMPARE(AppMode::fromSettingsId("inspection"),
            std::optional<AppMode::Id>(AppMode::EoCross));
+}
+
+void GuiTest::modesAfterTsleRemoval() {
+  QCOMPARE(AppMode::Count, 10);
+  for (AppMode::Id m : AppMode::all()) {
+    QVERIFY(AppMode::label(m) != QString("TSLE"));
+    QVERIFY(AppMode::settingsId(m) != QString("tsle"));
+  }
+  // Ctrl+9 is the last mode of the sidebar.
+  const AppMode::Id last = AppMode::sidebarOrder().back();
+  QCOMPARE(AppMode::shortcut(last), QKeySequence(Qt::CTRL | Qt::Key_9));
+  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::Learn));
+  QTRY_VERIFY(shownPage(*window_) == page<LearnPage>());
+  QTest::keySequence(window_.get(), QKeySequence(Qt::CTRL | Qt::Key_9));
+  QTRY_VERIFY(shownPage(*window_) == page<F2LPage>());
+  // Ctrl+- selects nothing.
+  ModePage *before = shownPage(*window_);
+  QTest::keySequence(window_.get(), QKeySequence(Qt::CTRL | Qt::Key_Minus));
+  QTest::qWait(20);
+  QVERIFY(shownPage(*window_) == before);
 }
 
 void GuiTest::layoutFitsHalfAScreen() {
@@ -1467,146 +1483,6 @@ void GuiTest::f2lLearnAndTimed() {
   QVERIFY(saved.data == f2l->data());
 }
 
-void GuiTest::tsleLearnAndTimed() {
-  OPEN_PAGE(tsle, TslePage, Tsle);
-  QVERIFY(tsle->lastSlots()[0] && tsle->lastSlots()[1]);
-  auto options = [tsle] {
-    return tsle->solver(tsle->slot()).options(tsle->startState());
-  };
-  // Types the first trigger that isn't good.
-  auto typeNotGood = [&] {
-    for (const TsleOption &o : options()) {
-      if (!o.good) {
-        typeMoves(o.alg);
-        break;
-      }
-    }
-  };
-
-  // Learn: the cases come in fewest steps first; a new one is shown, and
-  // done with a good trigger.
-  QCOMPARE(tsle->tab(), Tab::Learn);
-  QCOMPARE(tsle->phase(), Phase::Demo);
-  const std::vector<std::string> pool = tsleCardPool();
-  QCOMPARE(tsle->currentCard(), pool.front());
-  QCOMPARE(tsleKey(tsleCase(tsle->startState())), pool.front());
-  QVERIFY(tsle->shownDemo() == options().front().alg);
-  // A trigger that isn't good doesn't do.
-  typeNotGood();
-  QCOMPARE(tsle->phase(), Phase::Demo);
-  QTest::keyClick(window_.get(), Qt::Key_Escape);
-  QVERIFY(tsle->cube() == tsle->startCube());
-  typeMoves(options().front().alg);
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->data().cards.at(pool.front()).card.introduced != 0);
-  for (int i = 0; i < 2; ++i) {
-    KEY_TO(tsle, Demo, Qt::Key_Space);
-    QTest::keyClick(window_.get(), Qt::Key_Space);
-  }
-  KEY_TO(tsle, Idle, Qt::Key_Space);
-
-  // The best trigger from the AUF at hand is Good...
-  KEY_TO(tsle, Solving, Qt::Key_Space);
-  QVERIFY(tsle->graded());
-  std::string key = tsle->currentCard();
-  QCOMPARE(tsleKey(tsleCase(tsle->startState())), key);
-  typeMoves(options().front().alg);
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->grade() == Grade::Good);
-  VERIFY_CONTAINS(tsle->verdictHtml(), "best trigger");
-  QVERIFY(tsle->bestSolution() == options().front().alg);
-  QTest::keyClick(window_.get(), Qt::Key_Tab);
-  QVERIFY(tsle->detailHtml().contains("Every good trigger"));
-  // ...and one that leaves no fewer steps is Again.
-  QTest::keyClick(window_.get(), Qt::Key_Space);
-  if (tsle->phase() == Phase::Idle) {
-    QTest::keyClick(window_.get(), Qt::Key_Space);
-  }
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  key = tsle->currentCard();
-  const CaseProgress before = tsle->data().cards.at(key);
-  typeNotGood();
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->grade() == Grade::Again);
-  QVERIFY(tsle->verdictHtml().contains("Not a good trigger"));
-  QVERIFY(tsle->data().cards.at(key).attempts.back().failed);
-  // Ctrl+Z takes the grade back, as in Learn mode, and the case comes up
-  // again to be done over.
-  QTest::keyClick(window_.get(), Qt::Key_Z, Qt::ControlModifier);
-  QVERIFY(tsle->data().cards.at(key) == before);
-  QCOMPARE(tsle->currentCard(), key);
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  QVERIFY(tsle->graded());
-  typeNotGood();
-  QVERIFY(tsle->grade() == Grade::Again);
-
-  // Untimed: the whole step, a line on each trigger; the best way to the
-  // end is as short as it, typed a step at a time.
-  auto solveWhole = [&] {
-    QVERIFY(!tsle->startState().done());
-    bool first = true;
-    for (const Alg &step :
-         tsle->solver(tsle->slot()).bestPath(tsle->startState())) {
-      typeMoves(step);
-      if (first) {
-        QTest::qWait(20);
-        first = false;
-      }
-    }
-  };
-  tsle->selectTab(Tab::Untimed);
-  QCOMPARE(tsle->phase(), Phase::Solving);
-  QVERIFY(tsle->currentCard().empty());
-  {
-    const std::vector<Alg> path =
-        tsle->solver(tsle->slot()).bestPath(tsle->startState());
-    if (path.size() > 1) {
-      typeMoves(path.front());
-      QCOMPARE(tsle->progressLines().size(), qsizetype{1});
-      QVERIFY2(tsle->progressLines().front().contains("trigger") ||
-                   tsle->progressLines().front().contains("OCLL"),
-               qPrintable(tsle->progressLines().front()));
-      QTest::keyClick(window_.get(), Qt::Key_Escape);
-      QVERIFY(tsle->progressLines().isEmpty());
-    }
-  }
-  solveWhole();
-  QCOMPARE(tsle->phase(), Phase::Done);
-  QVERIFY(tsle->currentState() && tsle->currentState()->done());
-  QCOMPARE(tsle->data().learn.at("whole").size(), std::size_t{1});
-  QCOMPARE(tsle->data().learn.at("whole").back().extra, 0.0);
-  VERIFY_CONTAINS(tsle->verdictHtml(), "as short as the best way");
-
-  // Timed: the whole step, kept by the case it started from; its splits
-  // behind Tab.
-  tsle->selectTab(Tab::Timed);
-  QCOMPARE(tsle->timedPhase(), DrillFlow::Phase::Waiting);
-  const std::string group =
-      timedKey(CubeKind::Virtual, tsleKey(tsleCase(tsle->startState())));
-  QTest::keyClick(window_.get(), Qt::Key_Space);
-  solveWhole();
-  QCOMPARE(tsle->timedPhase(), DrillFlow::Phase::Revealed);
-  QCOMPARE(tsle->data().timed.at(group).size(), std::size_t{1});
-  QVERIFY(!tsle->data().timed.at(group).back().dnf);
-  QCOMPARE(tsle->data().timed.at(group).back().extra, 0.0);
-  QTest::qWait(DrillFlow::kGuardMs + 50);
-  QTest::keyClick(window_.get(), Qt::Key_Tab);
-  VERIFY_CONTAINS(tsle->detailHtml(), "Where the time went");
-
-  // The lists: 97 cards in Learn, the 104 starting cases in Timed.
-  auto *tree = tsle->findChild<QTreeWidget *>("practiceList");
-  QVERIFY(tree);
-  QCOMPARE(caseRows(tree), 104);
-  QCOMPARE(tree->columnCount(), 5); // with TPS
-  tsle->selectTab(Tab::Learn);
-  QCOMPARE(caseRows(tree), 97);
-
-  finishBackgroundWrites();
-  PracticeStore saved(QDir(dataDir_).filePath("tsle.json"));
-  QVERIFY(saved.load());
-  QVERIFY(saved.data == tsle->data());
-}
-
 void GuiTest::eoCrossLearnAndTimed() {
   OPEN_PAGE(eo, EoCrossPage, EoCross);
   const SolveStep step = SolveStep::EOCross;
@@ -1777,7 +1653,7 @@ void GuiTest::eoCrossLearnAndTimed() {
 
 void GuiTest::practiceModesComeBackAsLeft() {
   auto *eo = page<EoCrossPage>();
-  auto *tsle = page<TslePage>();
+  auto *f2l = page<F2LPage>();
   // Untimed isn't timed: a solve under way is there on the way back.
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->tab(), Tab::Untimed);
@@ -1788,7 +1664,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   typeMoves(parseAlgOrEmpty("R U"));
   const FaceletCube turned = eo->cube();
   const CubieCube state = eo->scrambled();
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->phase(), Phase::Solving);
   QVERIFY(eo->scrambled() == state);
@@ -1801,7 +1677,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   QTest::keyClick(window_.get(), Qt::Key_Space);
   QVERIFY(eo->inspecting());
   const std::size_t inspected = eo->data().inspection.size();
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->phase(), Phase::Ready);
   QCOMPARE(eo->data().inspection.size(), inspected);
@@ -1813,7 +1689,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   const std::size_t before = eo->data().timed.size();
   QTest::keyClick(window_.get(), Qt::Key_Space);
   QVERIFY(!eo->isBusy());
-  QVERIFY(switchTo(AppMode::Tsle, tsle));
+  QVERIFY(switchTo(AppMode::F2L, f2l));
   QVERIFY(switchTo(AppMode::EoCross, eo));
   QCOMPARE(eo->timedPhase(), DrillFlow::Phase::Waiting);
   QCOMPARE(eo->data().timed.size(), before);
@@ -1822,7 +1698,7 @@ void GuiTest::practiceModesComeBackAsLeft() {
   typeMoves(parseAlgOrEmpty("R"));
   QCOMPARE(eo->timedPhase(), DrillFlow::Phase::Running);
   QVERIFY(eo->isBusy());
-  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::Tsle));
+  QTest::keySequence(window_.get(), AppMode::shortcut(AppMode::F2L));
   QVERIFY(shownPage(*window_) == eo);
   QTest::keyClick(window_.get(), Qt::Key_Escape);
   QVERIFY(!eo->isBusy());
@@ -4430,14 +4306,14 @@ void GuiTest::startupProblemsShowInOneWindow() {
   QVERIFY(dir.isValid());
   QVERIFY(writeFile(dir.filePath("sessions.json"), "not json"));
   QVERIFY(writeFile(dir.filePath("f2l.json"), "not json"));
-  QVERIFY(writeFile(dir.filePath("tsle.json"), "not json either"));
+  QVERIFY(writeFile(dir.filePath("eocross.json"), "not json either"));
   QVERIFY(writeFile(dir.filePath("algsets/broken.json"), "{"));
   ModalWatcher watcher;
   MainWindow second(settings_, dir.path());
   QCOMPARE(watcher.seen, QStringList{});
   const QStringList problems = second.startupProblems();
   QVERIFY2(problems.size() >= 4, qPrintable(problems.join("\n")));
-  for (const char *file : {"f2l.json", "tsle.json", "broken.json"}) {
+  for (const char *file : {"f2l.json", "eocross.json", "broken.json"}) {
     QVERIFY2(std::ranges::any_of(
                  problems, [&](const QString &p) { return p.contains(file); }),
              file);
@@ -4674,7 +4550,7 @@ void GuiTest::onlyTheShownPageIsActive() {
       page<LearnPage>(),   page<DrillPage>(),   page<LibraryPage>(),
       page<TimerPage>(),   page<UntimedPage>(), page<MoveCountPage>(),
       page<EoCrossPage>(), page<AlgLabPage>(),  page<F2LPage>(),
-      page<TslePage>(),    page<TodayPage>()};
+      page<TodayPage>()};
   for (AppMode::Id m : AppMode::sidebarOrder()) {
     ModePage *shown = pages[static_cast<std::size_t>(m)];
     QVERIFY2(switchTo(m, shown), qPrintable(AppMode::label(m)));

@@ -48,25 +48,13 @@ void loadStore(FileStore &store, const QString &message,
 }
 
 // Reads a practice mode's file, `name` in the data folder. What the mode
-// kept before it had its tabs is dropped first (TSLE's OCLL algs are
-// carried over, and saved at once: nothing else may save before the app
-// is closed, and the old file is no longer where the next start would
-// look for it).
+// kept before it had its tabs is dropped first.
 void loadPractice(PracticeStore &store, const QString &name,
                   QStringList &warnings) {
-  const QJsonObject old = removeOldPracticeFile(store.path());
+  removeOldPracticeFile(store.path());
   loadStore(store,
             tr("Could not read %1 (%2), so the mode starts afresh.").arg(name),
             warnings);
-  bool carried = false;
-  for (const auto &[key, value] : oldOcllNotes(old)) {
-    carried |= store.data.notes.emplace(key, value).second;
-  }
-  QString error;
-  if (carried && !store.save(&error)) {
-    warnings << tr("Could not save the OCLL algs carried over to %1: %2")
-                    .arg(name, error);
-  }
 }
 
 } // namespace
@@ -78,8 +66,7 @@ AppData::AppData(QString dataDir)
       moveCounts(QDir(dataDir).filePath("movecounts.json")),
       lab(QDir(dataDir).filePath("alglab.json")),
       eoCross(QDir(dataDir).filePath("eocross.json")),
-      f2l(QDir(dataDir).filePath("f2l.json")),
-      tsle(QDir(dataDir).filePath("tsle.json")), dataDir_(std::move(dataDir)) {}
+      f2l(QDir(dataDir).filePath("f2l.json")), dataDir_(std::move(dataDir)) {}
 
 QString AppData::backupsDir() const {
   return QDir(dataDir_).filePath(kBackupsFolder);
@@ -126,7 +113,6 @@ AppData::LoadReport AppData::load() {
             report.warnings);
   loadPractice(eoCross, "eocross.json", report.warnings);
   loadPractice(f2l, "f2l.json", report.warnings);
-  loadPractice(tsle, "tsle.json", report.warnings);
   return report;
 }
 
@@ -167,8 +153,7 @@ std::vector<ActivityEvent> activityEvents(const AppData &data,
   // The practice modes: every card's try and every solve kept.
   for (const auto &[practised, mode] :
        {std::pair{&data.eoCross.data, int(ActivityMode::EoCross)},
-        std::pair{&data.f2l.data, int(ActivityMode::F2L)},
-        std::pair{&data.tsle.data, int(ActivityMode::Tsle)}}) {
+        std::pair{&data.f2l.data, int(ActivityMode::F2L)}}) {
     const PracticeData &kept = *practised;
     for (const auto &[id, p] : kept.cards) {
       for (const Attempt &a : p.attempts) {

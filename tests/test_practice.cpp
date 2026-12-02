@@ -3,7 +3,6 @@
 #include "train/f2l.hpp"
 #include "train/practice.hpp"
 #include "train/practice_flow.hpp"
-#include "train/tsle.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -136,14 +135,14 @@ TEST_CASE("cards come in by themselves, a few a day", "[practice]") {
   SrsConfig config;
   config.newPerDay = 2;
   config.maxLearning = 0;
-  const std::vector<std::string> pool = tsleCardPool();
-  REQUIRE(pool.size() == 97);
+  const std::vector<std::string> pool = pairCardPool(Edges::Oriented);
+  REQUIRE(pool.size() == 166);
   const std::int64_t now = 1'800'000'000, dayStart = now - 100,
                      dayEnd = dayStart + kSecondsPerDay;
   SetProgress cards;
   PracticeWaiting w =
       practiceWaiting(pool, cards, now, dayStart, dayEnd, config);
-  CHECK(w.total == 97);
+  CHECK(w.total == 166);
   CHECK(w.started == 0);
   CHECK(w.due == 0);
   CHECK(w.newLeft == 2);
@@ -173,15 +172,6 @@ TEST_CASE("cards come in by themselves, a few a day", "[practice]") {
 }
 
 TEST_CASE("the card pools are the cases in learning order", "[practice]") {
-  // TSLE: fewest steps first, no OCLLs.
-  int steps = 1;
-  for (const std::string &key : tsleCardPool()) {
-    std::optional<TsleState> c = tsleFromKey(key);
-    REQUIRE(c);
-    CHECK_FALSE(c->ocll());
-    CHECK(tsleStepsLeft(*c) >= steps);
-    steps = tsleStepsLeft(*c);
-  }
   // F2L: each case for the front slots, then for the back ones.
   const std::vector<std::string> pairs = pairCardPool(Edges::Oriented);
   CHECK(pairs.size() == 166);
@@ -242,7 +232,7 @@ TEST_CASE("practice data survives the file", "[practice][io]") {
 
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
-  QString path = QDir(dir.path()).filePath("tsle.json");
+  QString path = QDir(dir.path()).filePath("f2l.json");
   PracticeStore store(path);
   CHECK(store.load());
   CHECK(store.data == PracticeData{});
@@ -274,26 +264,20 @@ TEST_CASE("a practice file is read with care", "[practice][io]") {
 TEST_CASE("the files the modes kept before are dropped", "[practice][io]") {
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
-  QString path = QDir(dir.path()).filePath("tsle.json");
-  writeText(path, R"({"format": "v-cube.tsle", "version": 1,
-    "cases": {"UF-N-0120": [{"timestamp": 5}]},
-    "ocll": {"antisune": "L' U' L U' L' U2 L", "sune": ""}})");
-  QJsonObject old = removeOldPracticeFile(path);
-  CHECK_FALSE(QFile::exists(path));
-  // It is kept in a folder of its own, not removed.
-  CHECK(QDir(QDir(dir.path()).filePath("deleted"))
-            .entryList({"tsle.*.json"}, QDir::Files)
-            .size() == 1);
-  // The OCLL algs are carried over.
-  auto notes = oldOcllNotes(old);
-  REQUIRE(notes.size() == 1);
-  CHECK(notes.at("ocll/antisune") == "L' U' L U' L' U2 L");
-
+  QString path = QDir(dir.path()).filePath("f2l.json");
   for (const char *format : {"v-cube.f2l", "v-cube.eocross"}) {
     writeText(path, QByteArray(R"({"format": ")") + format + R"("})");
-    CHECK(oldOcllNotes(removeOldPracticeFile(path)).empty());
+    CHECK_FALSE(removeOldPracticeFile(path).isEmpty());
     CHECK_FALSE(QFile::exists(path));
   }
+  // It is kept in a folder of its own, not removed.
+  CHECK(QDir(QDir(dir.path()).filePath("deleted"))
+            .entryList({"f2l.*.json"}, QDir::Files)
+            .size() >= 1);
+  // The format of the removed mode is no longer an old file of any mode.
+  writeText(path, R"({"format": "v-cube.tsle", "version": 1})");
+  CHECK(removeOldPracticeFile(path).isEmpty());
+  CHECK(QFile::exists(path));
   // Any other file is left alone.
   writeText(path, R"({"format": "v-cube.sessions"})");
   CHECK(removeOldPracticeFile(path).isEmpty());

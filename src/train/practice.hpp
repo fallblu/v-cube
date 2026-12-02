@@ -12,10 +12,10 @@
 
 namespace vcube {
 
-// What EO Cross, F2L and TSLE mode keep, each in the same way. A mode has
+// What EO Cross and F2L mode keep, each in the same way. A mode has
 // three tabs of these:
 //
-//   Learn       (F2L, TSLE) the step's cases as cards, graded and spaced
+//   Learn       (F2L) the step's cases as cards, graded and spaced
 //               as Learn mode's are, one unit of the step at a time.
 //   Inspection  (EO Cross) the step planned in inspection and done
 //               blind: tries kept by group, with the inspection time.
@@ -74,7 +74,7 @@ struct PracticeData {
   PracticeTries timed;
   // The solutions chosen for a card (F2L), by card.
   std::map<std::string, std::vector<std::string>> choices;
-  // What else a mode keeps (TSLE: its OCLL algs, by id).
+  // What else a mode keeps.
   std::map<std::string, std::string> notes;
 
   // The newest tries of a group are kept.

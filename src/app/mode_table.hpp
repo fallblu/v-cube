@@ -23,7 +23,6 @@ struct AppMode {
     EoCross,
     AlgLab,
     F2L,
-    Tsle,
     Today
   };
   // Not an enumerator, so that a switch over the modes has no case for it.

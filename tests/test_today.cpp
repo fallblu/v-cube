@@ -109,7 +109,7 @@ TEST_CASE("activity events come from every store, from a time on") {
   tried.inspectMs = 500;
   data.f2l.data.timed["fr"] = {tried};
   tried.timestamp = since - 5;
-  data.tsle.data.inspection["x"] = {tried};
+  data.f2l.data.inspection["x"] = {tried};
 
   std::vector<ActivityEvent> events = activityEvents(data, since);
   std::sort(events.begin(), events.end(),

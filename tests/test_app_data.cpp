@@ -19,25 +19,20 @@ using namespace vcube::testing;
 
 TEST_CASE("the app data loads the practice files") {
   // The practice modes' files are read with the others, without a page:
-  // an old TSLE file's OCLL algs are carried over and saved, and a file
-  // that can't be read is reported with the rest.
+  // a file that can't be read is reported with the rest, and the file of
+  // the removed TSLE mode is left on disk, unread.
   QTemporaryDir dir;
   REQUIRE(dir.isValid());
-  writeText(dir.filePath("tsle.json"),
-            R"({"format": "v-cube.tsle", "version": 1,
-    "ocll": {"antisune": "L' U' L U' L' U2 L"}})");
+  const QByteArray tsle = R"({"format": "v-cube.tsle", "version": 1})";
+  writeText(dir.filePath("tsle.json"), tsle);
   writeText(dir.filePath("f2l.json"), "not json");
   AppData data(dir.path());
   const AppData::LoadReport report = data.load();
-  CHECK(data.tsle.data.notes.at("ocll/antisune") == "L' U' L U' L' U2 L");
   CHECK(data.eoCross.data.cards.empty());
   REQUIRE(report.warnings.size() == 1);
   CHECK(report.warnings.front().contains("f2l.json"));
   CHECK(report.backupError.isEmpty());
-  finishBackgroundWrites(data.tsle.path());
-  PracticeStore again(QDir(dir.path()).filePath("tsle.json"));
-  REQUIRE(again.load());
-  CHECK(again.data.notes == data.tsle.data.notes);
+  CHECK(readText(dir.filePath("tsle.json")) == tsle);
 }
 
 TEST_CASE("the app data backs up the files before it reads them") {

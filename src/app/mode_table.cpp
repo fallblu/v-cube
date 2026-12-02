@@ -24,19 +24,18 @@ constexpr std::array<ModeInfo, AppMode::Count> kModes = {{
     {"eocross", QT_TRANSLATE_NOOP("vcube::MainWindow", "EO Cross")},
     {"alglab", QT_TRANSLATE_NOOP("vcube::MainWindow", "Alg Lab")},
     {"f2l", QT_TRANSLATE_NOOP("vcube::MainWindow", "F2L")},
-    {"tsle", QT_TRANSLATE_NOOP("vcube::MainWindow", "TSLE")},
     {"today", QT_TRANSLATE_NOOP("vcube::MainWindow", "Today")},
 }};
 
 constexpr std::array<AppMode::Id, AppMode::Count> kAll = {
     AppMode::Learn,   AppMode::Drill,     AppMode::Library, AppMode::Timed,
     AppMode::Untimed, AppMode::MoveCount, AppMode::EoCross, AppMode::AlgLab,
-    AppMode::F2L,     AppMode::Tsle,      AppMode::Today};
+    AppMode::F2L,     AppMode::Today};
 
 constexpr std::array<AppMode::Id, AppMode::Count> kSidebarOrder = {
     AppMode::Today,   AppMode::Learn, AppMode::Drill,   AppMode::Library,
     AppMode::AlgLab,  AppMode::Timed, AppMode::Untimed, AppMode::MoveCount,
-    AppMode::EoCross, AppMode::F2L,   AppMode::Tsle};
+    AppMode::EoCross, AppMode::F2L};
 
 // A short initialiser would fill the rest with Learn (or null ids), and a
 // mode would be missing without a compiler warning.
@@ -108,7 +107,6 @@ QString AppMode::sidebarHeader(Id mode) {
   case MoveCount:
   case AlgLab:
   case F2L:
-  case Tsle:
   case Today:
     return {};
   }
@@ -125,16 +123,11 @@ QString AppMode::settingsId(Id mode) { return info(mode).id; }
 
 QKeySequence AppMode::shortcut(Id mode) {
   // The digit is the mode's place in the sidebar: Today 0, Learn 1, ...
-  // and the key after 9 on the keyboard, -, for the eleventh (= would be
-  // a twelfth's).
   const auto &order = sidebarOrder();
   for (std::size_t i = 0; i < order.size(); ++i) {
     if (order[i] == mode) {
-      Qt::Key key = i < 10
-                        ? static_cast<Qt::Key>(Qt::Key_0 + static_cast<int>(i))
-                    : i == 10 ? Qt::Key_Minus
-                              : Qt::Key_Equal;
-      return QKeySequence(Qt::CTRL | key);
+      return QKeySequence(
+          Qt::CTRL | static_cast<Qt::Key>(Qt::Key_0 + static_cast<int>(i)));
     }
   }
   return {};

@@ -35,11 +35,11 @@ class QToolButton;
 
 namespace vcube {
 
-// What EO Cross, F2L and TSLE mode share: a step of the solve practised in
+// What EO Cross and F2L mode share: a step of the solve practised in
 // three tabs that work the same way in each mode.
 //
-//   Learn       (F2L, TSLE) untimed, on the virtual cube: one unit of the
-//               step (an F2L pair, a TSLE trigger) at a time, as cards.
+//   Learn       (F2L) untimed, on the virtual cube: one unit of the
+//               step (an F2L pair) at a time, as cards.
 //               Cards come in a few a day, a new one is shown before it is
 //               tried, and each try grades its card (Good when solved
 //               unaided and well, Again after a hint, giving up or a poor
@@ -146,7 +146,7 @@ protected:
 
   // --- what a mode provides --------------------------------------------------
 
-  // "eocross", "f2l", "tsle": names its saved choices and its cube view.
+  // "eocross", "f2l": names its saved choices and its cube view.
   virtual QString modeId() const = 0;
   // "F2L", as in "Whole F2L".
   virtual QString stepName() const = 0;
@@ -298,7 +298,7 @@ protected:
   QString mutedColour() const;
   // The link that plays `alg` from the start when clicked in the detail.
   static QString playLink(const Alg &alg, const QString &text);
-  // The last slots a mode leaves (F2L's, TSLE's): kept as `name`, FR and FL
+  // The last slots a mode leaves (F2L's): kept as `name`, FR and FL
   // at first (and when none is kept).
   using Slots = std::array<bool, kSlots>;
   Slots loadSlots(const char *name) const;
