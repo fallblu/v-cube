@@ -414,7 +414,7 @@ void AlgLabPage::respellCandidates() {
   }
   // Each respelling is a new candidate beside the alg it came from, which
   // stays as it is.
-  const GripModel grips = profile().grips.value_or(standardGripModel());
+  const GripModel grips = labRespellGrips(store_, profileBox_->currentText());
   int added = 0, same = 0, have = 0;
   QString last;
   for (const std::string &a : selectedAlgs()) {

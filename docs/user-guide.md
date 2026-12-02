@@ -493,9 +493,9 @@ alg of a move set that solves the case, shortest first.
   searched for and **at most** caps the number of algs. Lengths are in
   STM.
 - Algs found are respelled for the hands, by the profile's grips (the
-  two-handed grips for a move profile): wide turns and slices where the
-  move set has them and they save regrips, and each half turn the way it
-  is turned. They stay within the search's move set, gain no rotations
+  first grip profile's for a move profile, as the fingertricks are
+  shown): wide turns and slices where the move set has them and they save
+  regrips, and each half turn the way it is turned. They stay within the search's move set, gain no rotations
   and keep their move counts. To add rotations, use **Respell for hands**
   on the result.
 - AUF is allowed as the case allows it, and an alg never starts or ends

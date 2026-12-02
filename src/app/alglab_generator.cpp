@@ -55,11 +55,11 @@ void AlgLabPage::runSearch(std::vector<ResolvedCase> cases) {
   job_ = job;
   updateGenControls();
   SearchOptions options = searchOptions();
-  // Generated algs are spelled for the chosen profile's grips (the
-  // standard grips for a profile that isn't a grip one): in the cheapest
-  // frame the move set allows, without rotations, with their half turns as
-  // its plan turns them. So they keep to the move set and every move count.
-  const GripModel grips = profile().grips.value_or(standardGripModel());
+  // Generated algs are spelled for the grips Respell for hands uses
+  // (labRespellGrips): in the cheapest frame the move set allows, without
+  // rotations, with their half turns as its plan turns them. So they keep
+  // to the move set and every move count.
+  const GripModel grips = labRespellGrips(store_, profileBox_->currentText());
   QString moves = qs(options.moves.display());
   genStatus_->setText(tr("Starting…"));
   jobFuture_ = QtConcurrent::run([this, job, cases, options, moves, grips] {

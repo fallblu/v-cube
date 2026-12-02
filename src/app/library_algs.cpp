@@ -430,8 +430,7 @@ void LibraryPage::respellAlg(int row) {
     emit message(tr("Can't read \"%1\".").arg(qs(typed)));
     return;
   }
-  const ErgoProfile *g = labGuideProfile(lab_, scoreProfileName());
-  const GripModel grips = g ? *g->grips : standardGripModel();
+  const GripModel grips = labRespellGrips(lab_, scoreProfileName());
   std::string text = toString(handSpelling(parsed.alg, grips));
   if (text == labAlgKey(typed)) {
     emit message(

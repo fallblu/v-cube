@@ -195,6 +195,11 @@ const ErgoProfile *labGuideProfile(const AlgLabStore &store,
   return first;
 }
 
+GripModel labRespellGrips(const AlgLabStore &store, const QString &chosen) {
+  const ErgoProfile *g = labGuideProfile(store, chosen);
+  return g ? *g->grips : standardGripModel();
+}
+
 QString scoreProfileName() {
   return saved::lab("scoreProfile").get().toString();
 }

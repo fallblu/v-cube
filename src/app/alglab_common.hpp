@@ -142,6 +142,10 @@ Alg handSpelling(const Alg &alg, const GripModel &grips,
 // is none.
 const ErgoProfile *labGuideProfile(const AlgLabStore &store,
                                    const QString &chosen);
+// The grips algs are respelled for (handSpelling), everywhere: those of
+// labGuideProfile(), so a respelling matches the fingertricks shown, or
+// the standard grips without a grip profile.
+GripModel labRespellGrips(const AlgLabStore &store, const QString &chosen);
 
 // The name of the profile chosen in Alg Lab for its Score column (any
 // profile, grip or not), and saving a new choice.
