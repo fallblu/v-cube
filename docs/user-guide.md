@@ -842,7 +842,8 @@ deletes the attempt, `Enter` plays the best solution, `Space` goes on and
 
 **The list** shows your solves, mean (of the last 12), best and TPS per
 group, kept apart for the two cubes: per step in EO Cross, and in F2L for
-the EO setting on (ZZ F2L) and off (CFOP F2L).
+the EO setting on (ZZ F2L) and off (CFOP F2L), both shown whichever is in
+use (double-click one to switch to it).
 
 ### EO Cross
 

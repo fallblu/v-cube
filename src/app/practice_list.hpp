@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,9 @@ public:
     QString name;
     QString section; // rows are grouped under these, in order
     QIcon icon;
+    // A group's figures are read from here rather than from the list's
+    // data, when set (F2L's row of the EO setting not in use).
+    const PracticeData *data = nullptr;
   };
   // What the list is of.
   struct View {
@@ -83,6 +87,8 @@ private:
   QTreeWidget *tree_;
   QLabel *help_;
   QPushButton *clearButton_;
+  // The rows read from another store (Row::data), by key.
+  std::map<std::string, const PracticeData *> rowData_;
 
   // The tries of the tab that is up.
   const PracticeTries &tries() const;

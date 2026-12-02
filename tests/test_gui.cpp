@@ -468,6 +468,7 @@ private slots:
   void f2lLearnAndTimed();
   void f2lEoToggleSwitchesStore();
   void f2lEoFromOldSetting();
+  void f2lTimedListShowsBothStores();
   void algLabMoveSetFromOldSetting();
   void algLabEditedProfilesNoteWhenShown();
   void todayShowsEachF2LStore();
@@ -1659,6 +1660,56 @@ void GuiTest::f2lEoFromOldSetting() {
   QSettings q;
   q.remove("f2l/eo");
   q.remove("f2l/method");
+}
+
+// The Timed list's rows for EO and without are each read from their own
+// store, so the setting not in use still shows its history.
+void GuiTest::f2lTimedListShowsBothStores() {
+  const QVariant tab = QSettings().value("f2l/tab");
+  QSettings().setValue("f2l/eo", true);
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  AppData data(dir.path());
+  data.load();
+  data.f2lNoEo.data.addTimed(timedKey(CubeKind::Virtual, "cfop"),
+                             {.timestamp = 7, .ms = 9000});
+  data.f2lNoEo.data.addTimed(timedKey(CubeKind::Virtual, "cfop"),
+                             {.timestamp = 8, .ms = 11000});
+  data.f2l.data.addTimed(timedKey(CubeKind::Virtual, "zz"),
+                         {.timestamp = 9, .ms = 8000});
+  F2LPage fresh(settings_, data.library, data.lab, data.f2l, data.f2lNoEo);
+  QVERIFY(fresh.config().eo);
+  fresh.selectTab(Tab::Timed);
+  auto *tree = fresh.findChild<QTreeWidget *>("practiceList");
+  QVERIFY(tree);
+  auto rowNamed = [&](const QString &name) -> QTreeWidgetItem * {
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      if (tree->topLevelItem(i)->text(0) == name) {
+        return tree->topLevelItem(i);
+      }
+    }
+    return nullptr;
+  };
+  QTreeWidgetItem *zz = rowNamed("ZZ F2L");
+  QTreeWidgetItem *cfop = rowNamed("CFOP F2L");
+  QVERIFY(zz && cfop);
+  QCOMPARE(zz->text(1), QString("1"));
+  QCOMPARE(cfop->text(1), QString("2"));
+  // Double-clicking the other setting's row switches to it.
+  emit tree->itemDoubleClicked(cfop, 0);
+  QVERIFY(!fresh.config().eo);
+  QCOMPARE(&fresh.data(), &data.f2lNoEo.data);
+  zz = rowNamed("ZZ F2L");
+  cfop = rowNamed("CFOP F2L");
+  QVERIFY(zz && cfop);
+  QCOMPARE(zz->text(1), QString("1"));
+  QCOMPARE(cfop->text(1), QString("2"));
+  QSettings().setValue("f2l/eo", true);
+  if (tab.isValid()) {
+    QSettings().setValue("f2l/tab", tab);
+  } else {
+    QSettings().remove("f2l/tab");
+  }
 }
 
 // The generator's old default, <U, R, F>, becomes <U, R, r, M> once; any

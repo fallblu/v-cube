@@ -1283,7 +1283,12 @@ std::vector<PracticePage::ListRow> F2LPage::timedGroups() {
   for (bool eo : {true, false}) {
     F2LConfig c;
     c.eo = eo;
-    rows.push_back({std::string(f2lGroupId(c)), qs(f2lName(c)), {}, {}});
+    // Each from its own store, so the other setting's history shows too.
+    rows.push_back({std::string(f2lGroupId(c)),
+                    qs(f2lName(c)),
+                    {},
+                    {},
+                    eo ? &withEo_.data : &withoutEo_.data});
   }
   return rows;
 }

@@ -83,6 +83,7 @@ void PracticeList::fill(const View &view, const std::vector<Row> &rows) {
   view_ = view;
   QSignalBlocker block(tree_);
   tree_->clear();
+  rowData_.clear();
   QStringList headers;
   switch (view_.tab) {
   case PracticeTab::Learn:
@@ -122,6 +123,9 @@ void PracticeList::fill(const View &view, const std::vector<Row> &rows) {
                                     : new QTreeWidgetItem(section);
     row->setData(0, kKeyRole, qs(r.key));
     row->setData(0, kCardRole, view_.cards);
+    if (r.data) {
+      rowData_[r.key] = r.data;
+    }
     row->setText(0, r.name);
     if (!r.icon.isNull()) {
       row->setIcon(0, r.icon);
@@ -163,7 +167,9 @@ void PracticeList::fillRow(QTreeWidgetItem *row, std::int64_t now,
     row->setForeground(1, status == tr("due") ? QBrush(kWarnColour) : muted);
     return;
   }
-  const PracticeTries &all = tries();
+  auto from = rowData_.find(key);
+  const PracticeTries &all =
+      from == rowData_.end() ? tries() : tabTries(*from->second, view_.tab);
   auto it =
       all.find(view_.tab == PracticeTab::Timed     ? timedKey(view_.cube, key)
                : view_.tab == PracticeTab::Untimed ? untimedKey(view_.cube, key)
